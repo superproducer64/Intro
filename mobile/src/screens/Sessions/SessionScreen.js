@@ -8,7 +8,7 @@
  *
  * Realtime: subscribes to UPDATEs on this session row so status changes
  * (upcoming → live → ended) show up without a reload.
- * Audio/video is a V2 placeholder — the Join button is a no-op.
+ * Live sessions send people to the Café to talk (text) for V1; audio/video is V2.
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -244,14 +244,14 @@ export default function SessionScreen({ route, navigation }) {
               </TouchableOpacity>
             </>
           ) : isLive ? (
-            // TODO(V2): wire real audio/video join here.
+            // V1: live sessions gather in the Café (text). TODO(V2): real group audio/video join.
             <TouchableOpacity
               style={[styles.primaryBtn, styles.joinBtnLarge, { backgroundColor: COLORS.accent }]}
-              onPress={() => {}}
+              onPress={() => navigation.navigate('Main', { screen: 'Experiences' })}
               activeOpacity={0.85}
-              accessibilityLabel="Join session"
+              accessibilityLabel="Join the conversation in the Café"
             >
-              <Text style={[styles.primaryBtnText, styles.joinBtnLargeText]}>Join</Text>
+              <Text style={[styles.primaryBtnText, styles.joinBtnLargeText]}>Join the conversation in the Café</Text>
             </TouchableOpacity>
           ) : rsvpd ? (
             <View style={styles.rsvpdBox}>
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: { fontSize: 16, fontWeight: '700', color: COLORS.accentFg },
   joinBtnLarge:   { height: 60, borderRadius: 30 },
-  joinBtnLargeText: { fontSize: 20 },
+  joinBtnLargeText: { fontSize: 17, textAlign: 'center' },
 
   rsvpdBox: {
     flexDirection:   'row',
