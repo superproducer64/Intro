@@ -620,6 +620,18 @@ export async function unsuspendUser(userId) {
   if (error) throw new Error(error.message);
 }
 
+export async function listSuggestions(includeReviewed = false) {
+  const { data, error } = await supabase.rpc('admin_list_suggestions', { include_reviewed: includeReviewed });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// approve=true turns it into a real circle (you host) or a prompt (tomorrow by default)
+export async function reviewSuggestion(suggestionId, approve, promptDate = null) {
+  const { error } = await supabase.rpc('admin_review_suggestion', { suggestion_id: suggestionId, approve, prompt_date: promptDate });
+  if (error) throw new Error(error.message);
+}
+
 export async function blockUser(blockedUserId) {
   const user = getUser();
   if (!user) throw new Error('Not signed in');

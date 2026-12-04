@@ -126,13 +126,14 @@ function render() {
     </header>
     <nav>
       <button data-tab="reports" class="${state.tab === 'reports' ? 'on' : ''}">Reports${open ? `<span class="badge">${open}</span>` : ''}</button>
+      <button data-tab="suggestions" class="${state.tab === 'suggestions' ? 'on' : ''}">Suggestions</button>
       <button data-tab="prompts" class="${state.tab === 'prompts' ? 'on' : ''}">Prompts</button>
       <button data-tab="circles" class="${state.tab === 'circles' ? 'on' : ''}">Circles</button>
     </nav>
     <main id="main"><p class="muted">Loading…</p></main>`;
   document.getElementById('signOut').onclick = () => sb.auth.signOut();
   app.querySelectorAll('nav button').forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; render(); });
-  ({ reports: loadReports, prompts: loadPrompts, circles: loadCircles })[state.tab]();
+  ({ reports: loadReports, suggestions: loadSuggestions, prompts: loadPrompts, circles: loadCircles })[state.tab]();
 }
 const main = () => document.getElementById('main');
 
@@ -180,6 +181,39 @@ async function act(id, action) {
     : await sb.rpc('admin_resolve_report', { report_id: id, action });
   toast(error ? error.message : 'Done.');
   loadReports();
+}
+
+// ---------- suggestions ----------
+async function loadSuggestions() {
+  const { data, error } = await sb.rpc('admin_list_suggestions', { include_reviewed: false });
+  if (error) return main().innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  const rows = data || [];
+  const nav = app.querySelector('nav button[data-tab="suggestions"]');
+  nav.innerHTML = 'Suggestions' + (rows.length ? `<span class="badge">${rows.length}</span>` : '');
+  const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+  main().innerHTML = rows.length ? rows.map((r) => `
+    <div class="card" data-id="${esc(r.id)}">
+      <div class="row spread"><strong>${r.kind === 'circle' ? 'New circle' : 'Prompt for ' + esc(r.circle_name || 'a circle')}</strong><span class="muted">${esc(ago(r.created_at))}</span></div>
+      <div class="quote">${esc(r.title)}${r.details ? `<div class="muted" style="margin-top:4px">${esc(r.details)}</div>` : ''}</div>
+      <div class="muted">from <b style="color:var(--ink)">${esc(r.user_name || 'a member')}</b></div>
+      <div class="row" style="margin-top:10px">
+        ${r.kind === 'prompt' ? `<label class="muted row">Run on <input type="date" class="pdate" value="${tomorrow}" style="width:170px"></label>` : ''}
+        <button class="primary" data-approve>Approve</button><button data-decline>Decline</button>
+      </div>
+      ${r.kind === 'circle' ? '<p class="muted" style="margin:8px 0 0">Approving creates the circle with you as host and adds the suggester as a member. Edit its color and topic in the Circles tab.</p>' : ''}
+    </div>`).join('') : '<div class="empty">No suggestions waiting.</div>';
+  main().querySelectorAll('.card[data-id]').forEach((card) => {
+    const id = card.dataset.id;
+    const go = async (approve) => {
+      if (!window.confirm(approve ? 'Approve this suggestion?' : 'Decline this suggestion?')) return;
+      const pd = card.querySelector('.pdate');
+      const { error } = await sb.rpc('admin_review_suggestion', { suggestion_id: id, approve, prompt_date: pd ? pd.value || null : null });
+      toast(error ? error.message : approve ? 'Approved and live.' : 'Declined.');
+      loadSuggestions();
+    };
+    card.querySelector('[data-approve]').onclick = () => go(true);
+    card.querySelector('[data-decline]').onclick = () => go(false);
+  });
 }
 
 // ---------- circles list (shared) ----------

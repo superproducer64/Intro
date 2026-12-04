@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../services/supabase';
+import SuggestModal from '../components/SuggestModal';
 
 // ─── Brand tokens ─────────────────────────────────────────────────────────────
 const COLORS = {
@@ -101,6 +102,7 @@ function DiscoverCard({ circle, joining, onJoin, onPress }) {
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 
 export default function CirclesScreen({ navigation }) {
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const [userId, setUserId]         = useState(null);
   const [myCircles, setMyCircles]   = useState([]);
   const [discover, setDiscover]     = useState([]);
@@ -233,7 +235,15 @@ export default function CirclesScreen({ navigation }) {
             </View>
           )}
         </View>
+
+        {/* ── Suggest a circle ── */}
+        <TouchableOpacity style={styles.suggestCard} onPress={() => setSuggestOpen(true)} activeOpacity={0.8}>
+          <Text style={styles.suggestTitle}>Don't see your thing?</Text>
+          <Text style={styles.suggestBody}>Suggest a circle. If it's a fit, we'll start it.</Text>
+          <Text style={styles.suggestLink}>Suggest a circle ›</Text>
+        </TouchableOpacity>
       </ScrollView>
+      <SuggestModal visible={suggestOpen} onClose={() => setSuggestOpen(false)} kind="circle" />
     </SafeAreaView>
   );
 }
@@ -258,6 +268,10 @@ const styles = StyleSheet.create({
   },
 
   section: { marginBottom: 28 },
+  suggestCard: { backgroundColor: COLORS.card, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, padding: 18, marginBottom: 28 },
+  suggestTitle: { fontSize: 17, fontWeight: '700', color: COLORS.fg },
+  suggestBody: { fontSize: 15, color: COLORS.muted, marginTop: 4 },
+  suggestLink: { fontSize: 15, fontWeight: '600', color: COLORS.accent, marginTop: 10 },
   sectionTitle: {
     fontSize:      19,
     fontWeight:    '700',

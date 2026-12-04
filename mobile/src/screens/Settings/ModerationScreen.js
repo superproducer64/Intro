@@ -29,13 +29,16 @@ function timeAgo(iso) {
 export default function ModerationScreen({ navigation }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [showResolved, setShowResolved] = useState(false);
+  const [mode, setMode] = useState('open'); // 'open' | 'all' | 'suggestions'
+  const showResolved = mode === 'all';
   const [reports, setReports] = useState([]);
+  const [suggestions, setSuggestions] = useState([]);
   const [busyId, setBusyId] = useState(null);
 
-  const load = useCallback(async (includeResolved) => {
+  const load = useCallback(async (includeResolved, which = 'reports') => {
     try {
-      setReports(await api.listReports(includeResolved));
+      if (which === 'suggestions') setSuggestions(await api.listSuggestions(false));
+      else setReports(await api.listReports(includeResolved));
     } catch (e) {
       Alert.alert('Could not load reports', e.message);
     } finally {
@@ -46,8 +49,8 @@ export default function ModerationScreen({ navigation }) {
 
   useFocusEffect(
     useCallback(() => {
-      load(showResolved);
-    }, [load, showResolved])
+      load(showResolved, mode === 'suggestions' ? 'suggestions' : 'reports');
+    }, [load, showResolved, mode])
   );
 
   const runAction = (report, action) => {
@@ -67,7 +70,7 @@ export default function ModerationScreen({ navigation }) {
           setBusyId(report.id);
           try {
             await api.resolveReport(report.id, action);
-            await load(showResolved);
+            await load(showResolved, 'reports');
           } catch (e) {
             Alert.alert('Error', e.message);
           } finally {
@@ -87,7 +90,7 @@ export default function ModerationScreen({ navigation }) {
           setBusyId(report.id);
           try {
             await api.unsuspendUser(report.reported_id);
-            await load(showResolved);
+            await load(showResolved, 'reports');
           } catch (e) {
             Alert.alert('Error', e.message);
           } finally {
@@ -97,6 +100,58 @@ export default function ModerationScreen({ navigation }) {
       },
     ]);
   };
+
+  const review = (item, approve) => {
+    const what = item.kind === 'circle' ? `the circle "${item.title}"` : 'this prompt';
+    Alert.alert(
+      approve ? 'Approve?' : 'Decline?',
+      approve
+        ? (item.kind === 'circle' ? `Creates ${what} with you as host. ${item.user_name || 'The suggester'} is added as a member.` : `Adds it as tomorrow's prompt in ${item.circle_name}.`)
+        : 'The suggestion is closed. Nothing is created.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: approve ? 'Approve' : 'Decline',
+          style: approve ? 'default' : 'destructive',
+          onPress: async () => {
+            setBusyId(item.id);
+            try {
+              await api.reviewSuggestion(item.id, approve);
+              await load(false, 'suggestions');
+            } catch (e) {
+              Alert.alert('Error', e.message);
+            } finally {
+              setBusyId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const renderSuggestion = ({ item }) => (
+    <View style={styles.card}>
+      <View style={styles.cardTop}>
+        <Text style={styles.reason}>{item.kind === 'circle' ? 'New circle' : `Prompt · ${item.circle_name || ''}`}</Text>
+        <Text style={styles.time}>{timeAgo(item.created_at)}</Text>
+      </View>
+      <Text style={[styles.excerpt, { marginTop: SPACING.sm }]}>{item.title}</Text>
+      {item.details ? <Text style={styles.details}>{item.details}</Text> : null}
+      <Text style={styles.people}>from <Text style={styles.name}>{item.user_name || 'a member'}</Text></Text>
+      {busyId === item.id ? (
+        <ActivityIndicator color={COLORS.primary} style={{ marginTop: SPACING.md }} />
+      ) : (
+        <View style={styles.actions}>
+          <TouchableOpacity style={[styles.btn, styles.btnApprove]} onPress={() => review(item, true)}>
+            <Text style={[styles.btnText, styles.btnApproveText]}>Approve</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.btn} onPress={() => review(item, false)}>
+            <Text style={styles.btnText}>Decline</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
 
   const renderReport = ({ item }) => {
     const resolved = item.status === 'resolved';
@@ -167,25 +222,24 @@ export default function ModerationScreen({ navigation }) {
       </View>
 
       <View style={styles.tabs}>
-        <TouchableOpacity style={[styles.tab, !showResolved && styles.tabActive]} onPress={() => { setLoading(true); setShowResolved(false); }}>
-          <Text style={[styles.tabText, !showResolved && styles.tabTextActive]}>Open</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tab, showResolved && styles.tabActive]} onPress={() => { setLoading(true); setShowResolved(true); }}>
-          <Text style={[styles.tabText, showResolved && styles.tabTextActive]}>All</Text>
-        </TouchableOpacity>
+        {[['open', 'Open reports'], ['all', 'All reports'], ['suggestions', 'Suggestions']].map(([key, label]) => (
+          <TouchableOpacity key={key} style={[styles.tab, mode === key && styles.tabActive]} onPress={() => { setLoading(true); setMode(key); }}>
+            <Text style={[styles.tabText, mode === key && styles.tabTextActive]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {loading ? (
         <ActivityIndicator color={COLORS.primary} style={{ marginTop: SPACING.xl }} />
       ) : (
         <FlatList
-          data={reports}
+          data={mode === 'suggestions' ? suggestions : reports}
           keyExtractor={(r) => r.id}
-          renderItem={renderReport}
+          renderItem={mode === 'suggestions' ? renderSuggestion : renderReport}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(showResolved); }} tintColor={COLORS.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(showResolved, mode === 'suggestions' ? 'suggestions' : 'reports'); }} tintColor={COLORS.primary} />}
           ListEmptyComponent={
-            <Text style={styles.emptyText}>{showResolved ? 'No reports yet.' : 'No open reports. All clear.'}</Text>
+            <Text style={styles.emptyText}>{mode === 'suggestions' ? 'No suggestions waiting.' : showResolved ? 'No reports yet.' : 'No open reports. All clear.'}</Text>
           }
         />
       )}
@@ -198,7 +252,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md, paddingHorizontal: SPACING.lg },
   backBtn: { fontSize: 18, color: COLORS.primary, width: 60 },
   header: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
-  tabs: { flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.lg, marginBottom: SPACING.md },
+  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, paddingHorizontal: SPACING.lg, marginBottom: SPACING.md },
   tab: { paddingHorizontal: SPACING.md, paddingVertical: 6, borderRadius: BORDER_RADIUS.round, borderWidth: 1, borderColor: COLORS.border },
   tabActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   tabText: { color: COLORS.textSecondary, fontWeight: '600' },
@@ -224,6 +278,8 @@ const styles = StyleSheet.create({
   btn: { borderWidth: 1, borderColor: COLORS.border, borderRadius: BORDER_RADIUS.sm, paddingHorizontal: SPACING.sm + 2, paddingVertical: 6 },
   btnText: { color: COLORS.text, fontSize: 14, fontWeight: '600' },
   btnDanger: { borderColor: COLORS.danger },
+  btnApprove: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  btnApproveText: { color: COLORS.text },
   btnDangerText: { color: COLORS.danger },
   resolution: { color: COLORS.textSecondary, fontSize: 14, fontWeight: '600', marginRight: SPACING.sm },
 });

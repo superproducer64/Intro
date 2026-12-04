@@ -23,6 +23,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { supabase } from '../../services/supabase';
+import SuggestModal from '../../components/SuggestModal';
 
 const COLORS = {
   accent:   '#AA2246',
@@ -62,6 +63,7 @@ function formatPromptDate(dateStr) {
 
 export default function CircleScreen({ route, navigation }) {
   const { circleId } = route.params ?? {};
+  const [suggestOpen, setSuggestOpen] = useState(false);
 
   const [circle,   setCircle]   = useState(null);
   const [sessions, setSessions] = useState([]);
@@ -479,6 +481,14 @@ export default function CircleScreen({ route, navigation }) {
           </View>
         )}
 
+        {/* ── Members: suggest a prompt ── */}
+        {isMember && !isHost && (
+          <TouchableOpacity style={styles.suggestPrompt} onPress={() => setSuggestOpen(true)}>
+            <Text style={styles.suggestPromptText}>Have a good question? Suggest a prompt ›</Text>
+          </TouchableOpacity>
+        )}
+        <SuggestModal visible={suggestOpen} onClose={() => setSuggestOpen(false)} kind="prompt" circleId={circleId} circleName={circle?.name} />
+
         {/* ── Host: manage prompts ── */}
         {isHost && (
           <View style={styles.section}>
@@ -622,6 +632,8 @@ export default function CircleScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
+  suggestPrompt: { marginHorizontal: 20, marginBottom: 24, paddingVertical: 12 },
+  suggestPromptText: { fontSize: 15, fontWeight: '600', color: COLORS.accent },
   safe:    { flex: 1, backgroundColor: COLORS.bg },
   centered:{ alignItems: 'center', justifyContent: 'center' },
   scroll:  { flex: 1 },
