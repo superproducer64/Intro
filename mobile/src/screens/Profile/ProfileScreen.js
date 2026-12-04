@@ -34,6 +34,7 @@ function buildEditPrompts(existingPrompts = []) {
 
 export default function ProfileScreen({ navigation }) {
   const [profile, setProfile] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
@@ -80,6 +81,8 @@ export default function ProfileScreen({ navigation }) {
       setPersonalityType(data.personality_type || '');
       setEditPrompts(buildEditPrompts(data.prompts));
       setVideo(data.video_url || null);
+
+      api.isAdmin().then(setIsAdmin).catch(() => setIsAdmin(false));
 
       const user = api.getUser();
       if (user) {
@@ -344,9 +347,16 @@ export default function ProfileScreen({ navigation }) {
     >
       <View style={styles.headerRow}>
         <Text style={styles.header}>Profile</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
-          <Text style={styles.settingsIcon}>⚙</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          {isAdmin && (
+            <TouchableOpacity style={styles.adminPill} onPress={() => navigation.navigate('Moderation')}>
+              <Text style={styles.adminPillText}>Moderation</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
+            <Text style={styles.settingsIcon}>⚙</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.avatarContainer}>
@@ -553,6 +563,9 @@ const styles = StyleSheet.create({
   scroll: { padding: SPACING.lg, paddingTop: SPACING.xxl },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  adminPill: { borderWidth: 1, borderColor: COLORS.primary, borderRadius: BORDER_RADIUS.round, paddingHorizontal: SPACING.sm + 2, paddingVertical: 4 },
+  adminPillText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
   header: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
   settingsIcon: { fontSize: 24, color: COLORS.textSecondary },
   avatarContainer: { alignItems: 'center', marginBottom: SPACING.lg },

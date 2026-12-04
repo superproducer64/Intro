@@ -19,6 +19,7 @@ import ViewProfileScreen from '../screens/Profile/ViewProfileScreen';
 import SettingsScreen from '../screens/Settings/SettingsScreen';
 import NotificationsScreen from '../screens/Settings/NotificationsScreen';
 import PrivacyScreen from '../screens/Settings/PrivacyScreen';
+import ModerationScreen from '../screens/Settings/ModerationScreen';
 import PrivacyPolicyScreen from '../screens/Legal/PrivacyPolicyScreen';
 import TermsOfServiceScreen from '../screens/Legal/TermsOfServiceScreen';
 import GuidelinesGate from '../components/GuidelinesGate';
@@ -104,6 +105,7 @@ function AuthenticatedStack() {
           <AuthStack.Screen name="Settings" component={SettingsScreen} />
           <AuthStack.Screen name="Notifications" component={NotificationsScreen} />
           <AuthStack.Screen name="Privacy" component={PrivacyScreen} />
+          <AuthStack.Screen name="Moderation" component={ModerationScreen} />
           <AuthStack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
           <AuthStack.Screen name="TermsOfService" component={TermsOfServiceScreen} />
 

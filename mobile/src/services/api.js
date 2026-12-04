@@ -594,6 +594,32 @@ export async function reportUser(reportedUserId, reason, details, context) {
   if (error) throw new Error(error.message);
 }
 
+// ==================== MODERATION (admins only) ====================
+// Server-side checks live in the admin_* SQL functions; these calls fail
+// with "not_authorized" for anyone without an admin/moderator role.
+export async function isAdmin() {
+  const { data, error } = await supabase.rpc('is_admin');
+  if (error) return false;
+  return data === true;
+}
+
+export async function listReports(includeResolved = false) {
+  const { data, error } = await supabase.rpc('admin_list_reports', { include_resolved: includeResolved });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// action: 'dismissed' | 'content_removed' | 'user_suspended'
+export async function resolveReport(reportId, action) {
+  const { error } = await supabase.rpc('admin_resolve_report', { report_id: reportId, action });
+  if (error) throw new Error(error.message);
+}
+
+export async function unsuspendUser(userId) {
+  const { error } = await supabase.rpc('admin_unsuspend_user', { target: userId });
+  if (error) throw new Error(error.message);
+}
+
 export async function blockUser(blockedUserId) {
   const user = getUser();
   if (!user) throw new Error('Not signed in');
