@@ -195,9 +195,9 @@ export async function getProfiles() {
 
   let query = supabase
     .from('profiles')
-    .select('id, name, birthdate, bio, personality_type, looking_for, location, prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
+    .select('id, name, birthdate, bio, personality_type, looking_for, location, profile_prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
     .neq('id', user.id)
-    .order('sort_order', { foreignTable: 'prompts' })
+    .order('sort_order', { foreignTable: 'profile_prompts' })
     .order('sort_order', { foreignTable: 'profile_photos' });
   if (swipedIds.length) query = query.not('id', 'in', `(${swipedIds.join(',')})`);
 
@@ -213,7 +213,7 @@ export async function getProfiles() {
       bio: row.bio ?? '',
       photos: sortedPhotos.map((p) => p.photo_url),
       photo_url: sortedPhotos[0]?.photo_url ?? null,
-      prompts: (row.prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
+      prompts: (row.profile_prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
       personality_type: row.personality_type ?? null,
       looking_for: row.looking_for ?? null,
       location: row.location ?? null,
@@ -314,13 +314,13 @@ export async function unmatch(matchId) {
 export async function getMatchProfileCard(userId) {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, name, prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
+    .select('id, name, profile_prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
     .eq('id', userId)
     .single();
   if (error) throw new Error(error.message);
 
   const sortedPhotos = (data.profile_photos ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
-  const sortedPrompts = (data.prompts ?? [])
+  const sortedPrompts = (data.profile_prompts ?? [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer }));
@@ -342,13 +342,13 @@ export async function getMatchProfileCard(userId) {
 export async function getUserProfile(userId) {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
+    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, profile_prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
     .eq('id', userId)
     .single();
   if (error) throw new Error(error.message);
 
   const sortedPhotos = (data.profile_photos ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
-  const sortedPrompts = (data.prompts ?? [])
+  const sortedPrompts = (data.profile_prompts ?? [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer }));
@@ -650,9 +650,9 @@ export async function getProfile() {
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
+    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, profile_prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
     .eq('id', user.id)
-    .order('sort_order', { foreignTable: 'prompts' })
+    .order('sort_order', { foreignTable: 'profile_prompts' })
     .single();
   if (error) throw new Error(error.message);
 
@@ -669,7 +669,7 @@ export async function getProfile() {
     personality_type: data.personality_type ?? null,
     looking_for: data.looking_for ?? null,
     location: data.location ?? null,
-    prompts: (data.prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
+    prompts: (data.profile_prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
   };
 }
 
@@ -862,7 +862,7 @@ export async function savePrompts(prompts) {
     sort_order: index,
   }));
   const { error } = await supabase
-    .from('prompts')
+    .from('profile_prompts')
     .upsert(rows, { onConflict: 'user_id,prompt_question' });
   if (error) throw new Error(error.message);
 
@@ -874,7 +874,7 @@ export async function savePrompts(prompts) {
   const droppedQuestions = PROMPTS.filter((q) => !keptQuestions.includes(q));
   if (droppedQuestions.length > 0) {
     const { error: cleanupError } = await supabase
-      .from('prompts')
+      .from('profile_prompts')
       .delete()
       .eq('user_id', user.id)
       .in('prompt_question', droppedQuestions);

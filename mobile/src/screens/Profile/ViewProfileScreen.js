@@ -4,6 +4,9 @@ import { COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
 import * as api from '../../services/api';
 import InlineVideoPlayer from '../../components/InlineVideoPlayer';
 
+// Profile video is off for V1 (was crashing the app). Flip to true to bring it back.
+const SHOW_PROFILE_VIDEO = false;
+
 const GRID_GAP = SPACING.sm;
 const GRID_PADDING = SPACING.lg;
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -95,7 +98,7 @@ export default function ViewProfileScreen({ route, navigation }) {
               </View>
             )}
 
-            {profile.video_url && (
+            {SHOW_PROFILE_VIDEO && profile.video_url && (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Video</Text>
                 <InlineVideoPlayer key={profile.video_url} uri={profile.video_url} style={styles.videoCard} />

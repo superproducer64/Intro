@@ -8,6 +8,10 @@ import * as api from '../../services/api';
 import { supabase } from '../../services/supabase';
 import InlineVideoPlayer from '../../components/InlineVideoPlayer';
 
+// Profile video is off for V1: picking/playing video was crashing the app,
+// and it isn't part of the circles launch. Flip to true to bring it back.
+const SHOW_PROFILE_VIDEO = false;
+
 const GRID_GAP = SPACING.sm;
 const GRID_PADDING = SPACING.lg;
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -520,6 +524,7 @@ export default function ProfileScreen({ navigation }) {
         )}
       </View>
 
+      {SHOW_PROFILE_VIDEO && (
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Video</Text>
 
@@ -555,6 +560,7 @@ export default function ProfileScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
+      )}
     </NestableScrollContainer>
   );
 }
