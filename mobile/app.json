@@ -20,8 +20,8 @@
       "buildNumber": "16",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Intro needs camera access to take profile photos and for video calls with your matches.",
-        "NSMicrophoneUsageDescription": "Intro needs microphone access for video calls with your matches.",
+        "NSCameraUsageDescription": "Intro uses your camera to take profile photos.",
+        "NSMicrophoneUsageDescription": "Intro only uses your microphone if you choose a feature that records audio.",
         "NSPhotoLibraryUsageDescription": "Intro needs photo library access to set your profile photo.",
         "ITSAppUsesNonExemptEncryption": false
       }

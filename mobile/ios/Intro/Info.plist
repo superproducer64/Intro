@@ -59,13 +59,13 @@
 		<string>_expo._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Intro needs camera access to take profile photos and for video calls with your matches.</string>
+	<string>Intro uses your camera to take profile photos.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Expo Dev Launcher uses the local network to discover and connect to development servers running on your computer.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Intro needs microphone access for video calls with your matches.</string>
+	<string>Intro only uses your microphone if you choose a feature that records audio.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Intro needs photo library access to set your profile photo.</string>
 	<key>RCTNewArchEnabled</key>
