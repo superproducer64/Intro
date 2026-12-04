@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { COLORS } from './src/constants/theme';
+import { COLORS, AUTH_COLORS } from './src/constants/theme';
 import AppNavigator from './src/navigation/AppNavigator';
 import * as api from './src/services/api';
 
@@ -73,7 +73,7 @@ function AppMain() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.container}>
-        <StatusBar style="light" />
+        <StatusBar style={showSplash ? 'dark' : 'light'} />
         <NavigationContainer theme={{
           dark: true,
           colors: { primary: COLORS.primary, background: COLORS.bg, card: COLORS.bgLight, text: COLORS.text, border: COLORS.border, notification: COLORS.primary },
@@ -107,11 +107,11 @@ const styles = StyleSheet.create({
     left: 0,
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
-    backgroundColor: COLORS.bg,
+    backgroundColor: AUTH_COLORS.bg,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 100,
   },
-  splashLogo: { fontSize: 56, fontWeight: 'bold', color: COLORS.primary, letterSpacing: 12 },
-  splashTagline: { fontSize: 18, color: COLORS.textSecondary, marginTop: 12 },
+  splashLogo: { fontSize: 56, fontWeight: 'bold', color: AUTH_COLORS.primary, letterSpacing: 12 },
+  splashTagline: { fontSize: 18, color: AUTH_COLORS.textSecondary, marginTop: 12 },
 });

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
+import { StatusBar } from 'expo-status-bar';
+import { AUTH_COLORS as COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
 import * as api from '../../services/api';
 
 let AppleAuthentication = null;
@@ -75,6 +76,7 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.logoContainer}>
           <Text style={styles.logo}>INTRO</Text>
@@ -150,7 +152,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: COLORS.text, fontSize: 18, fontWeight: '600' },
+  buttonText: { color: COLORS.onPrimary, fontSize: 18, fontWeight: '600' },
   appleButton: { height: 50, marginTop: SPACING.sm },
   linkText: { color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.lg },
   link: { color: COLORS.primary, fontWeight: '600' },

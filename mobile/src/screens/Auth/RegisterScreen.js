@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Platform, KeyboardAvoidingView, ScrollView, Linking } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
+import { StatusBar } from 'expo-status-bar';
+import { AUTH_COLORS as COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
 import * as api from '../../services/api';
 
 const TOS_URL = 'https://intro-bgpstudioshou.replit.app/tos.html';
@@ -109,6 +110,7 @@ export default function RegisterScreen({ navigation }) {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.progress}>
           {steps.map((_, i) => (
@@ -167,7 +169,7 @@ const styles = StyleSheet.create({
     flex: 2, padding: SPACING.md, borderRadius: BORDER_RADIUS.md,
     backgroundColor: COLORS.primary, alignItems: 'center',
   },
-  nextText: { color: COLORS.text, fontSize: 16, fontWeight: '600' },
+  nextText: { color: COLORS.onPrimary, fontSize: 16, fontWeight: '600' },
   buttonDisabled: { opacity: 0.6 },
   linkText: { color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.lg, marginBottom: SPACING.xl },
   link: { color: COLORS.primary, fontWeight: '600' },
@@ -178,7 +180,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   checkboxChecked: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  checkboxMark: { color: COLORS.text, fontSize: 14, fontWeight: 'bold' },
+  checkboxMark: { color: COLORS.onPrimary, fontSize: 14, fontWeight: 'bold' },
   tosText: { color: COLORS.textMuted, fontSize: 13, flex: 1, lineHeight: 18 },
   tosLink: { color: COLORS.primary, textDecorationLine: 'underline' },
 });

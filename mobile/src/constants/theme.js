@@ -17,6 +17,19 @@ export const COLORS = {
   cardShadow: '#000000',
 };
 
+// Soft palette for the front door (splash, login, sign-up), matching the
+// colors the circles screens already use (Home, Circles, Circle).
+export const AUTH_COLORS = {
+  bg: '#F7F3EF',
+  inputBg: '#FFFFFF',
+  primary: '#AA2246',
+  onPrimary: '#FFFFFF',
+  text: '#1E1A1D',
+  textSecondary: '#6B6168',
+  textMuted: '#9A8F96',
+  border: '#ECE5DF',
+};
+
 export const FONTS = {
   regular: 'System',
   bold: 'System',
