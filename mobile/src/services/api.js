@@ -1006,21 +1006,28 @@ export async function uploadPhoto(userId, localUri) {
 }
 
 export async function deletePhoto(photoId, storagePath) {
+  // Row first: if it can't be deleted we stop, so we never leave a profile
+  // pointing at a file that no longer exists (that's what blanked tiles).
+  const { error } = await supabase.from('profile_photos').delete().eq('id', photoId);
+  if (error) throw new Error(error.message);
+
   if (storagePath) {
     const { error: storageError } = await supabase.storage.from('profile-photos').remove([storagePath]);
     if (storageError) console.warn('Photo storage delete failed:', storageError.message);
   }
-
-  const { error } = await supabase.from('profile_photos').delete().eq('id', photoId);
-  if (error) console.warn('Photo row delete failed:', error.message);
 }
 
 export async function reorderPhotos(updates) {
   // updates: Array<{ id: uuid, sort_order: number }>
-  const { error } = await supabase
-    .from('profile_photos')
-    .upsert(updates, { onConflict: 'id' });
-  if (error) throw new Error(error.message);
+  // Plain per-row UPDATEs. (An upsert is an INSERT under the hood, which the
+  // insert policy rejects because the rows carry no user_id.)
+  const results = await Promise.all(
+    updates.map(({ id, sort_order }) =>
+      supabase.from('profile_photos').update({ sort_order }).eq('id', id)
+    )
+  );
+  const failed = results.find((r) => r.error);
+  if (failed) throw new Error(failed.error.message);
 }
 
 // supabase-js's storage `.upload()` is fetch-based and reports no progress events.

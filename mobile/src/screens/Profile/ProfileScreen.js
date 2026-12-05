@@ -2,7 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image, Dimensions, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import { NestableScrollContainer, NestableDraggableFlatList } from 'react-native-draggable-flatlist';
+import { NestableScrollContainer } from 'react-native-draggable-flatlist';
 import { COLORS, SPACING, BORDER_RADIUS, PROMPTS, PERSONALITY_TYPES } from '../../constants/theme';
 import * as api from '../../services/api';
 import { supabase } from '../../services/supabase';
@@ -235,15 +235,6 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
-  const handleReorderPhotos = async ({ data }) => {
-    setPhotos(data);
-    try {
-      const updates = data.map((p, index) => ({ id: p.id, sort_order: index }));
-      await api.reorderPhotos(updates);
-    } catch (e) {
-      Alert.alert('Error', 'Could not save the new photo order.');
-    }
-  };
 
   const handleAddVideo = async () => {
     const user = api.getUser();
@@ -337,16 +328,43 @@ export default function ProfileScreen({ navigation }) {
     );
   };
 
-  const renderPhotoItem = ({ item, getIndex, drag, isActive }) => {
-    const isLastInRow = getIndex() % 3 === 2;
+  // Tap a photo for options. (Drag-to-reorder fought with page scrolling,
+  // so "Make main photo" replaces it.)
+  const handlePhotoPress = (photo, index) => {
+    const options = [{ text: 'Cancel', style: 'cancel' }];
+    if (index > 0) {
+      options.push({
+        text: 'Make main photo',
+        onPress: async () => {
+          const reordered = [photo, ...photos.filter((p) => p.id !== photo.id)];
+          const previous = photos;
+          setPhotos(reordered);
+          try {
+            await api.reorderPhotos(reordered.map((p, i) => ({ id: p.id, sort_order: i })));
+          } catch (e) {
+            setPhotos(previous);
+            Alert.alert('Error', 'Could not change your main photo. Please try again.');
+          }
+        },
+      });
+    }
+    options.push({ text: 'Remove', style: 'destructive', onPress: () => handleDeletePhoto(photo) });
+    Alert.alert(index === 0 ? 'Main photo' : 'Photo', undefined, options);
+  };
+
+  const renderPhoto = (item, index) => {
+    const isLastInRow = index % 3 === 2;
     return (
       <TouchableOpacity
-        style={[styles.photoCell, isLastInRow && styles.photoCellNoMargin, isActive && styles.photoCellActive]}
-        onLongPress={drag}
-        onPress={() => handleDeletePhoto(item)}
-        delayLongPress={200}
+        key={item.id}
+        style={[styles.photoCell, isLastInRow && styles.photoCellNoMargin]}
+        onPress={() => handlePhotoPress(item, index)}
+        activeOpacity={0.8}
       >
         <Image source={{ uri: item.photo_url }} style={styles.photoImage} />
+        {index === 0 && (
+          <View style={styles.mainBadge}><Text style={styles.mainBadgeText}>Main</Text></View>
+        )}
       </TouchableOpacity>
     );
   };
@@ -508,16 +526,9 @@ export default function ProfileScreen({ navigation }) {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Photos</Text>
-        <Text style={styles.sectionHint}>Tap to remove · Hold and drag to reorder</Text>
+        <Text style={styles.sectionHint}>Tap a photo to make it your main photo or remove it</Text>
 
-        <NestableDraggableFlatList
-          data={photos}
-          keyExtractor={(item) => item.id}
-          numColumns={3}
-          scrollEnabled={false}
-          onDragEnd={handleReorderPhotos}
-          renderItem={renderPhotoItem}
-        />
+        <View style={styles.photoGrid}>{photos.map(renderPhoto)}</View>
 
         {photos.length < api.MAX_PHOTOS && (
           <TouchableOpacity style={styles.addPhotoCell} onPress={handleAddPhotos} disabled={uploadingPhoto}>
@@ -591,7 +602,7 @@ const styles = StyleSheet.create({
   header: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
   settingsIcon: { fontSize: 24, color: COLORS.textSecondary },
   avatarContainer: { alignItems: 'center', marginBottom: SPACING.lg },
-  avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: COLORS.bgCard, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+  avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: COLORS.chipBg, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 40, color: COLORS.primary, fontWeight: 'bold' },
   info: { alignItems: 'center', gap: SPACING.sm },
@@ -655,9 +666,11 @@ const styles = StyleSheet.create({
   circleName: { fontSize: 16, fontWeight: '600', color: COLORS.text },
   circleMeta: { fontSize: 13, color: COLORS.textMuted },
   circleArrow: { color: COLORS.textMuted, fontSize: 20 },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  mainBadge: { position: 'absolute', left: 6, bottom: 6, backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.round, paddingHorizontal: 8, paddingVertical: 2 },
+  mainBadgeText: { color: COLORS.onPrimary, fontSize: 11, fontWeight: '700' },
   photoCell: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: BORDER_RADIUS.md, overflow: 'hidden', marginRight: GRID_GAP, marginBottom: GRID_GAP, backgroundColor: COLORS.bgLight },
   photoCellNoMargin: { marginRight: 0 },
-  photoCellActive: { opacity: 0.8, transform: [{ scale: 1.03 }] },
   photoImage: { width: '100%', height: '100%' },
   addPhotoCell: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bgLight },
   addPhotoIcon: { fontSize: 28, color: COLORS.primary, marginBottom: 2 },
