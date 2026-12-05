@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: COLORS.text, fontWeight: '600', fontSize: 16 },
+  buttonText: { color: COLORS.onPrimary, fontWeight: '600', fontSize: 16 },
   retryButton: { alignItems: 'center', marginTop: SPACING.sm },
   retryText: { color: COLORS.accent, fontSize: 14, textDecorationLine: 'underline' },
   logoutText: { color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.lg, textDecorationLine: 'underline' },

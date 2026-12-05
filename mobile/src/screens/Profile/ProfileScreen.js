@@ -98,6 +98,22 @@ export default function ProfileScreen({ navigation }) {
 
   useFocusEffect(useCallback(() => { loadProfile(); loadMyCircles(); }, []));
 
+  const handleLogout = () => {
+    Alert.alert('Log Out', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: async () => {
+          await api.logout();
+          // Same navigator Settings resets from (tabs -> authenticated stack)
+          const stack = navigation.getParent()?.getParent() ?? navigation;
+          stack.reset({ index: 0, routes: [{ name: 'Login' }] });
+        },
+      },
+    ]);
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -554,6 +570,10 @@ export default function ProfileScreen({ navigation }) {
         )}
       </View>
       )}
+
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+        <Text style={styles.logoutText}>Log out</Text>
+      </TouchableOpacity>
     </NestableScrollContainer>
   );
 }
@@ -563,6 +583,8 @@ const styles = StyleSheet.create({
   scroll: { padding: SPACING.lg, paddingTop: SPACING.xxl },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
+  logoutBtn: { marginTop: SPACING.xl, marginBottom: SPACING.xl, paddingVertical: SPACING.md, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.bgLight, alignItems: 'center' },
+  logoutText: { color: COLORS.primary, fontSize: 16, fontWeight: '600' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
   adminPill: { borderWidth: 1, borderColor: COLORS.primary, borderRadius: BORDER_RADIUS.round, paddingHorizontal: SPACING.sm + 2, paddingVertical: 4 },
   adminPillText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
@@ -578,7 +600,7 @@ const styles = StyleSheet.create({
   bio: { fontSize: 15, color: COLORS.text, textAlign: 'center', lineHeight: 22, marginTop: SPACING.sm },
   interestRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACING.xs, marginTop: SPACING.sm },
   interestTag: { backgroundColor: COLORS.accent, borderRadius: BORDER_RADIUS.round, paddingHorizontal: SPACING.sm, paddingVertical: 4 },
-  interestText: { color: COLORS.text, fontSize: 13 },
+  interestText: { color: COLORS.onPrimary, fontSize: 13 },
   promptsSection: { width: '100%', marginTop: SPACING.md, gap: SPACING.sm },
   promptCard: { backgroundColor: COLORS.bgLight, borderRadius: BORDER_RADIUS.md, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.border },
   promptQ: { fontSize: 13, color: COLORS.primary, fontWeight: '600', marginBottom: 4 },
@@ -597,7 +619,7 @@ const styles = StyleSheet.create({
   },
   optionActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   optionText: { color: COLORS.textSecondary, fontSize: 14 },
-  optionTextActive: { color: COLORS.text, fontWeight: '600' },
+  optionTextActive: { color: COLORS.onPrimary, fontWeight: '600' },
   editPromptCard: {
     backgroundColor: COLORS.bgLight, borderRadius: BORDER_RADIUS.lg,
     padding: SPACING.md, borderWidth: 1, borderColor: COLORS.border,
@@ -615,7 +637,7 @@ const styles = StyleSheet.create({
   cancelBtn: { flex: 1, padding: SPACING.md, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
   cancelText: { color: COLORS.textSecondary, fontSize: 16 },
   saveBtn: { flex: 2, padding: SPACING.md, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.primary, alignItems: 'center' },
-  saveText: { color: COLORS.text, fontSize: 16, fontWeight: '600' },
+  saveText: { color: COLORS.onPrimary, fontSize: 16, fontWeight: '600' },
   section: { marginTop: SPACING.xl },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.text, marginBottom: SPACING.xs },
   sectionHint: { fontSize: 13, color: COLORS.textMuted, marginBottom: SPACING.sm },

@@ -61,9 +61,9 @@ export default function GuidelinesGate({ children }) {
         </Text>
         <Pressable
           onPress={accept}
-          style={{ backgroundColor: COLORS.accent, padding: 18, borderRadius: 999, alignItems: 'center' }}
+          style={{ backgroundColor: COLORS.primary, padding: 18, borderRadius: 999, alignItems: 'center' }}
         >
-          <Text style={{ color: COLORS.text, fontWeight: '600', fontSize: 16 }}>I Agree & Continue</Text>
+          <Text style={{ color: COLORS.onPrimary, fontWeight: '600', fontSize: 16 }}>I Agree & Continue</Text>
         </Pressable>
       </View>
     );

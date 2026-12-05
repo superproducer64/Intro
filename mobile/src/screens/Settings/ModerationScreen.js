@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   tab: { paddingHorizontal: SPACING.md, paddingVertical: 6, borderRadius: BORDER_RADIUS.round, borderWidth: 1, borderColor: COLORS.border },
   tabActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   tabText: { color: COLORS.textSecondary, fontWeight: '600' },
-  tabTextActive: { color: COLORS.text },
+  tabTextActive: { color: COLORS.onPrimary },
   list: { paddingHorizontal: SPACING.lg, paddingBottom: SPACING.xxl },
   emptyText: { color: COLORS.textMuted, fontSize: 15, textAlign: 'center', marginTop: SPACING.xl },
   card: {
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   btnText: { color: COLORS.text, fontSize: 14, fontWeight: '600' },
   btnDanger: { borderColor: COLORS.danger },
   btnApprove: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  btnApproveText: { color: COLORS.text },
+  btnApproveText: { color: COLORS.onPrimary },
   btnDangerText: { color: COLORS.danger },
   resolution: { color: COLORS.textSecondary, fontSize: 14, fontWeight: '600', marginRight: SPACING.sm },
 });

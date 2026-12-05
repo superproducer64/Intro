@@ -142,7 +142,7 @@ const DiscoverScreen = ({ navigation }) => {
             onPress={() => handleLike(profile.id)}
             style={{ backgroundColor: COLORS.accent, borderRadius: BORDER_RADIUS.round, paddingVertical: SPACING.md, alignItems: 'center', marginTop: SPACING.xl }}
           >
-            <Text style={{ color: COLORS.text, fontWeight: '600', fontSize: 16 }}>Connect</Text>
+            <Text style={{ color: COLORS.onPrimary, fontWeight: '600', fontSize: 16 }}>Connect</Text>
           </Pressable>
 
           <Pressable

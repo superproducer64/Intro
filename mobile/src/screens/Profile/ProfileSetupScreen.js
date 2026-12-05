@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   },
   optionActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   optionText: { color: COLORS.textSecondary, fontSize: 14 },
-  optionTextActive: { color: COLORS.text, fontWeight: '600' },
+  optionTextActive: { color: COLORS.onPrimary, fontWeight: '600' },
   interestGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.sm, marginBottom: SPACING.md },
   interestTag: {
     paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   },
   interestTagActive: { backgroundColor: COLORS.accent, borderColor: COLORS.accent },
   interestText: { color: COLORS.textSecondary, fontSize: 14 },
-  interestTextActive: { color: COLORS.text, fontWeight: '600' },
+  interestTextActive: { color: COLORS.onPrimary, fontWeight: '600' },
   promptCard: {
     backgroundColor: COLORS.bgLight, borderRadius: BORDER_RADIUS.lg,
     padding: SPACING.md, marginBottom: SPACING.md,
@@ -222,6 +222,6 @@ const styles = StyleSheet.create({
     padding: SPACING.md, alignItems: 'center', marginTop: SPACING.lg,
   },
   buttonDisabled: { opacity: 0.6 },
-  saveText: { color: COLORS.text, fontSize: 18, fontWeight: '600' },
+  saveText: { color: COLORS.onPrimary, fontSize: 18, fontWeight: '600' },
   skipText: { color: COLORS.textMuted, textAlign: 'center', marginTop: SPACING.md, marginBottom: SPACING.xxl },
 });

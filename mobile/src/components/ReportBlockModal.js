@@ -156,7 +156,7 @@ export default function ReportBlockModal({ visible, onClose, userId, userName, m
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
+  overlay: { flex: 1, backgroundColor: 'rgba(30,26,29,0.35)', justifyContent: 'flex-end' },
   modal: {
     backgroundColor: COLORS.bgLight, borderTopLeftRadius: BORDER_RADIUS.xl,
     borderTopRightRadius: BORDER_RADIUS.xl, padding: SPACING.xl,
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
   },
   reasonActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   reasonText: { color: COLORS.textSecondary, fontSize: 15 },
-  reasonTextActive: { color: COLORS.text, fontWeight: '600' },
+  reasonTextActive: { color: COLORS.onPrimary, fontWeight: '600' },
   input: {
     backgroundColor: COLORS.inputBg, borderRadius: BORDER_RADIUS.md,
     padding: SPACING.md, color: COLORS.text, fontSize: 15,

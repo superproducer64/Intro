@@ -73,9 +73,9 @@ function AppMain() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.container}>
-        <StatusBar style={showSplash ? 'dark' : 'light'} />
+        <StatusBar style="dark" />
         <NavigationContainer theme={{
-          dark: true,
+          dark: false,
           colors: { primary: COLORS.primary, background: COLORS.bg, card: COLORS.bgLight, text: COLORS.text, border: COLORS.border, notification: COLORS.primary },
           fonts: {
             regular: { fontFamily: 'System', fontWeight: '400' },
