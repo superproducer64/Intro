@@ -151,8 +151,21 @@ export async function hasCompletedAgeOnboarding() {
     .eq('id', user.id)
     .single();
   if (error) throw new Error(error.message);
+  if (data?.birthdate) return true;
 
-  return !!data?.birthdate;
+  // Age was already entered at sign-up but couldn't be written yet because the
+  // email wasn't confirmed (no session). It rides along in user_metadata, so
+  // write it now instead of asking again. The DB CHECK constraint still
+  // enforces 18+, so a bad value just falls through to the AgeGate form.
+  const metaAge = parseInt(user.user_metadata?.age, 10);
+  if (!isNaN(metaAge) && metaAge >= 18 && metaAge <= 120) {
+    const { error: updErr } = await supabase
+      .from('profiles')
+      .update({ birthdate: ageToBirthdate(metaAge) })
+      .eq('id', user.id);
+    if (!updErr) return true;
+  }
+  return false;
 }
 
 export async function deleteAccount() {
