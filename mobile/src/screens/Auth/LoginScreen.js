@@ -87,7 +87,7 @@ export default function LoginScreen({ navigation }) {
             accessibilityLabel="A hand-drawn koala peeking out from behind a tree"
           />
           <Text style={styles.logo}>INTRO</Text>
-          <Text style={styles.tagline}>Less feed. More table.</Text>
+          <Text style={styles.tagline}>Connect Without Connecting</Text>
         </View>
 
         <View style={styles.form}>
