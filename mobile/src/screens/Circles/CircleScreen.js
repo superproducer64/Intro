@@ -2,7 +2,7 @@
  * CircleScreen.js
  * Intro — pivot/circles
  *
- * Shows a single circle: header, upcoming sessions, members count, today's prompt.
+ * Shows a single circle: header, members preview, upcoming sessions, today's prompt.
  * Reached from: CircleTile tap, "Circle info" button on session hero card.
  * Route params: { circleId: string }
  */
@@ -24,6 +24,8 @@ import {
 } from 'react-native';
 import { supabase } from '../../services/supabase';
 import SuggestModal from '../../components/SuggestModal';
+import * as api from '../../services/api';
+import { MemberAvatar } from './CircleMembersScreen';
 
 const COLORS = {
   accent:   '#AA2246',
@@ -72,6 +74,7 @@ export default function CircleScreen({ route, navigation }) {
   const [userId,   setUserId]   = useState(null);
   const [isMember, setIsMember] = useState(false);
   const [joining,  setJoining]  = useState(false);
+  const [members,  setMembers]  = useState([]);
 
   // Host tools
   const [hostPrompts, setHostPrompts] = useState([]);
@@ -109,6 +112,7 @@ export default function CircleScreen({ route, navigation }) {
         fetchPrompt(),
         fetchHostPrompts(),
         userId ? checkMembership() : Promise.resolve(),
+        fetchMembers(),
       ]);
     } finally {
       setLoading(false);
@@ -123,6 +127,16 @@ export default function CircleScreen({ route, navigation }) {
       .single();
     if (error) { console.warn('fetchCircle:', error.message); return; }
     setCircle(data);
+  }
+
+  // Members preview. RLS only returns fellow members to people in the circle,
+  // so non-members get back nothing (or just themselves) and the row stays hidden.
+  async function fetchMembers() {
+    try {
+      setMembers(await api.getCircleMembers(circleId));
+    } catch (e) {
+      console.warn('fetchMembers:', e?.message || e);
+    }
   }
 
   async function fetchSessions() {
@@ -316,8 +330,9 @@ export default function CircleScreen({ route, navigation }) {
       console.warn('handleJoin:', error.message);
     } else {
       setIsMember(true);
-      // refresh member count
+      // refresh member count + list
       fetchCircle();
+      fetchMembers();
     }
     setJoining(false);
   }, [userId, circleId, joining]);
@@ -332,6 +347,7 @@ export default function CircleScreen({ route, navigation }) {
     if (!error) {
       setIsMember(false);
       fetchCircle();
+      fetchMembers();
     }
   }, [userId, circleId]);
 
@@ -411,6 +427,35 @@ export default function CircleScreen({ route, navigation }) {
               </TouchableOpacity>
             )}
           </View>
+        )}
+
+        {/* ── Members preview (members only) ── */}
+        {isMember && members.length > 0 && (
+          <TouchableOpacity
+            style={styles.membersRow}
+            activeOpacity={0.8}
+            onPress={() => navigation?.navigate('CircleMembers', {
+              circleId, circleName: circle.name, coverColor: circle.cover_color,
+            })}
+          >
+            <View style={styles.avatarStack}>
+              {members.slice(0, 5).map((m, i) => (
+                <View key={m.userId} style={{ marginLeft: i === 0 ? 0 : -12, zIndex: 10 - i }}>
+                  <MemberAvatar member={m} size={36} ring={COLORS.bg} tint={headerColor} />
+                </View>
+              ))}
+            </View>
+            <View style={styles.membersText}>
+              <Text style={styles.membersTitle}>
+                {members.length} {members.length === 1 ? 'member' : 'members'}
+              </Text>
+              <Text style={styles.membersSub} numberOfLines={1}>
+                {members.slice(0, 3).map((m) => m.name).join(', ')}
+                {members.length > 3 ? ` +${members.length - 3}` : ''}
+              </Text>
+            </View>
+            <Text style={styles.membersChevron}>›</Text>
+          </TouchableOpacity>
         )}
 
         {/* ── Upcoming sessions ── */}
@@ -681,6 +726,18 @@ const styles = StyleSheet.create({
     borderColor: COLORS.line,
   },
   leaveBtnText: { fontSize: 15, fontWeight: '600', color: COLORS.muted },
+
+  membersRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    marginHorizontal: 20, marginBottom: 24, padding: 14,
+    backgroundColor: COLORS.card, borderRadius: 16,
+    borderWidth: 1, borderColor: COLORS.line,
+  },
+  avatarStack: { flexDirection: 'row', alignItems: 'center' },
+  membersText: { flex: 1, gap: 2 },
+  membersTitle: { fontSize: 15, fontWeight: '600', color: COLORS.fg },
+  membersSub: { fontSize: 13, color: COLORS.muted },
+  membersChevron: { fontSize: 22, color: COLORS.muted },
 
   section: { paddingHorizontal: 20, marginBottom: 24 },
   sectionLabel: {

@@ -27,6 +27,7 @@ import AgeGate from '../components/AgeGate';
 
 // pivot/circles — new screens
 import CircleScreen from '../screens/Circles/CircleScreen';
+import CircleMembersScreen from '../screens/Circles/CircleMembersScreen';
 import ExploreScreen from '../screens/Explore/ExploreScreen';
 import SessionScreen from '../screens/Sessions/SessionScreen';
 import CirclesScreen from '../screens/CirclesScreen';
@@ -111,6 +112,7 @@ function AuthenticatedStack() {
 
           {/* pivot/circles — new screens */}
           <AuthStack.Screen name="Circle" component={CircleScreen} />
+          <AuthStack.Screen name="CircleMembers" component={CircleMembersScreen} />
           <AuthStack.Screen name="Explore" component={ExploreScreen} />
           <AuthStack.Screen name="Session" component={SessionScreen} />
           <AuthStack.Screen name="Circles" component={CirclesScreen} />
