@@ -375,6 +375,44 @@ export async function getUserProfile(userId) {
   };
 }
 
+// ==================== CIRCLE MEMBERS ====================
+// Fellow members of a circle, host first, then by join date.
+// RLS (cm_select) only returns rows to members/host, and already hides
+// blocked and suspended users — so a non-member gets back just themselves (or nothing).
+export async function getCircleMembers(circleId) {
+  const { data: rows, error } = await supabase
+    .from('circle_members')
+    .select('user_id, role, joined_at')
+    .eq('circle_id', circleId);
+  if (error) throw new Error(error.message);
+  if (!rows?.length) return [];
+
+  const ids = rows.map((r) => r.user_id);
+  const { data: profs, error: pErr } = await supabase
+    .from('profiles')
+    .select('id, name, photo_url, profile_photos(photo_url, sort_order)')
+    .in('id', ids);
+  if (pErr) throw new Error(pErr.message);
+
+  const byId = Object.fromEntries((profs ?? []).map((p) => [p.id, p]));
+  return rows
+    .filter((r) => byId[r.user_id]) // skip anyone whose profile we can't see (e.g. blocked)
+    .map((r) => {
+      const p = byId[r.user_id];
+      const firstPhoto = (p.profile_photos ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.photo_url;
+      return {
+        userId: r.user_id,
+        role: r.role,
+        joinedAt: r.joined_at,
+        name: (p.name || 'Member').trim().split(/\s+/)[0], // first name only
+        photo: firstPhoto || p.photo_url || null,
+      };
+    })
+    .sort((a, b) =>
+      (a.role === 'host' ? 0 : 1) - (b.role === 'host' ? 0 : 1) ||
+      new Date(a.joinedAt) - new Date(b.joinedAt));
+}
+
 // ==================== CAFÉ ====================
 let cafeChannel = null;
 
