@@ -382,17 +382,9 @@ export default function HomeScreen({ navigation }) {
           </View>
         )}
 
-        {/* ── Replies note ── */}
-        <TouchableOpacity
-          style={styles.repliesNote}
-          onPress={() => navigation?.navigate('Chats')}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.repliesIcon}>💬</Text>
-          <Text style={styles.repliesText}>
-            People replied to you. <Text style={styles.repliesMuted}>No rush.</Text>
-          </Text>
-        </TouchableOpacity>
+        {/* Replies note removed for launch: it was a hard-coded placeholder shown to
+            everyone and opened a 'Chats' screen that no longer exists. Bring back as a
+            real "X people replied to your prompt answers" note when the data is wired. */}
 
       </ScrollView>
     </SafeAreaView>
