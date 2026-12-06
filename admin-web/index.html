@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Intro Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Intro admin back office. Same palette as the app's circles screens.
+   Security lives in Supabase: every action is checked server-side
+   (is_admin() policies + admin_* functions). This page is only a UI. */
+:root{--bg:#F7F3EF;--card:#FFFFFF;--ink:#1E1A1D;--muted:#6B6168;--line:#ECE5DF;--chip:#EFE7E1;--accent:#AA2246;--danger:#B3261E;--ok:#3E6B4F}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;font-weight:600;min-height:38px}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--danger);border-color:#e8c4c1}
+button.link{border:0;background:none;color:var(--accent);padding:0;min-height:0}
+input,textarea,select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 11px;font-size:16px}
+textarea{resize:vertical;min-height:60px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 20px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.brand{font-weight:700;letter-spacing:6px;color:var(--accent);font-size:22px}
+.brand small{display:block;letter-spacing:0;color:var(--muted);font-weight:500;font-size:13px}
+.who{color:var(--muted);font-size:14px;display:flex;gap:12px;align-items:center}
+nav{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+nav button{border-radius:999px}
+nav button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.badge{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;font-size:12px;padding:0 7px;margin-left:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.muted{color:var(--muted);font-size:14px}
+.quote{background:var(--chip);border-radius:8px;padding:10px 12px;margin:10px 0}
+.label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:10px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.prompt{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.prompt:first-child{border-top:0}
+.prompt .date{font-weight:600;white-space:nowrap}
+.prompt.today .date{color:var(--accent)}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+.login{max-width:380px;margin:12vh auto 0;padding:28px}
+.login h1{margin:0 0 4px;font-size:26px}
+.stack{display:grid;gap:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;display:none;max-width:90vw}
+.err{color:var(--danger);font-size:14px}
+@media(max-width:600px){.prompt{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app" class="wrap"><p class="muted">Loading…</p></div>
+<div id="toast" class="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SUPABASE_URL = 'https://mryeofmyqibadeiostsg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_6HoN1p7hnp6AauKsvhfz3A_1xzI9I9Z'; // publishable key: safe to ship, same as in the app
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const app = document.getElementById('app');
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = (msg) => { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3500); };
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const fmtDate = (s) => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}); };
+const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); if (m < 60) return `${Math.max(m,1)}m ago`; const h = Math.round(m/60); return h < 24 ? `${h}h ago` : `${Math.round(h/24)}d ago`; };
+const CONTENT = { cafe_message: 'Café message', prompt_response: 'Prompt answer' };
+const OUTCOME = { dismissed: 'Dismissed', content_removed: 'Content removed', user_suspended: 'User suspended' };
+
+const state = { user: null, tab: 'reports', showResolved: false, reports: [], circles: [], circleId: null, prompts: [], showPast: false };
+
+// ---------- auth ----------
+function renderLogin(msg = '') {
+  app.innerHTML = `
+    <div class="card login">
+      <h1>Intro admin</h1>
+      <p class="muted">Sign in with your Intro account. Admins only.</p>
+      <form id="loginForm" class="stack">
+        <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+        <button class="primary" type="submit">Sign in</button>
+        <button type="button" id="linkBtn">Email me a sign-in link instead</button>
+        <div id="loginMsg" class="${msg.startsWith('!') ? 'err' : 'muted'}">${esc(msg.replace(/^!/, ''))}</div>
+      </form>
+    </div>`;
+  const out = (m, bad) => { const el = document.getElementById('loginMsg'); el.className = bad ? 'err' : 'muted'; el.textContent = m; };
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value.trim(), password = document.getElementById('password').value;
+    if (!password) return out('Enter your password, or use the sign-in link.', true);
+    out('Signing in…');
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) out(error.message, true);
+  });
+  document.getElementById('linkBtn').addEventListener('click', async () => {
+    const email = document.getElementById('email').value.trim();
+    if (!email) return out('Enter your email first.', true);
+    out('Sending…');
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
+    out(error ? error.message : 'Check your email for the sign-in link. Open it on this computer.', !!error);
+  });
+}
+
+async function onSession(session) {
+  if (!session) { state.user = null; return renderLogin(); }
+  state.user = session.user;
+  const { data: ok, error } = await sb.rpc('is_admin');
+  if (error || ok !== true) { await sb.auth.signOut(); return renderLogin('!That account is not an Intro admin.'); }
+  render();
+}
+
+// ---------- shell ----------
+function render() {
+  const open = state.reports.filter((r) => r.status !== 'resolved').length;
+  app.innerHTML = `
+    <header>
+      <div class="brand">INTRO<small>Admin back office</small></div>
+      <div class="who">${esc(state.user.email)} <button class="link" id="signOut">Sign out</button></div>
+    </header>
+    <nav>
+      <button data-tab="reports" class="${state.tab === 'reports' ? 'on' : ''}">Reports${open ? `<span class="badge">${open}</span>` : ''}</button>
+      <button data-tab="suggestions" class="${state.tab === 'suggestions' ? 'on' : ''}">Suggestions</button>
+      <button data-tab="prompts" class="${state.tab === 'prompts' ? 'on' : ''}">Prompts</button>
+      <button data-tab="circles" class="${state.tab === 'circles' ? 'on' : ''}">Circles</button>
+    </nav>
+    <main id="main"><p class="muted">Loading…</p></main>`;
+  document.getElementById('signOut').onclick = () => sb.auth.signOut();
+  app.querySelectorAll('nav button').forEach((b) => b.onclick = () => { state.tab = b.dataset.tab; render(); });
+  ({ reports: loadReports, suggestions: loadSuggestions, prompts: loadPrompts, circles: loadCircles })[state.tab]();
+}
+const main = () => document.getElementById('main');
+
+// ---------- reports ----------
+async function loadReports() {
+  const { data, error } = await sb.rpc('admin_list_reports', { include_resolved: state.showResolved });
+  if (error) return main().innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  state.reports = data || [];
+  const nav = app.querySelector('nav button[data-tab="reports"]');
+  const open = state.reports.filter((r) => r.status !== 'resolved').length;
+  nav.innerHTML = 'Reports' + (open ? `<span class="badge">${open}</span>` : '');
+  main().innerHTML = `
+    <div class="row spread" style="margin-bottom:12px">
+      <span class="muted">${state.showResolved ? 'All reports' : 'Open reports'}</span>
+      <label class="row muted"><input type="checkbox" id="showRes" style="width:auto" ${state.showResolved ? 'checked' : ''}> Show resolved</label>
+    </div>
+    ${state.reports.length ? state.reports.map(reportCard).join('') : `<div class="empty">${state.showResolved ? 'No reports yet.' : 'No open reports. All clear.'}</div>`}`;
+  document.getElementById('showRes').onchange = (e) => { state.showResolved = e.target.checked; loadReports(); };
+  main().querySelectorAll('[data-act]').forEach((b) => b.onclick = () => act(b.dataset.id, b.dataset.act));
+}
+function reportCard(r) {
+  const resolved = r.status === 'resolved';
+  const hasContent = r.content_id && CONTENT[r.content_type];
+  return `<div class="card" style="${resolved ? 'opacity:.7' : ''}">
+    <div class="row spread"><strong style="text-transform:capitalize">${esc(r.reason || 'Report')}</strong><span class="muted">${esc(ago(r.created_at))}</span></div>
+    <div class="muted"><b style="color:var(--ink)">${esc(r.reporter_name || 'Someone')}</b> reported <b style="color:var(--ink)">${esc(r.reported_name || 'a user')}</b>${r.reported_suspended ? ' · <span style="color:var(--danger)">suspended</span>' : ''}</div>
+    ${r.content_excerpt ? `<div class="quote"><div class="label">${esc(CONTENT[r.content_type] || 'Content')}</div>“${esc(r.content_excerpt)}”</div>` : ''}
+    ${r.details ? `<p class="muted"><i>${esc(r.details)}</i></p>` : ''}
+    <div class="row" style="margin-top:10px">
+      ${resolved
+        ? `<span class="muted"><b>${esc(OUTCOME[r.resolution] || 'Resolved')}</b></span>${r.reported_suspended ? `<button data-act="unsuspend" data-id="${esc(r.id)}">Lift suspension</button>` : ''}`
+        : `<button data-act="dismissed" data-id="${esc(r.id)}">Dismiss</button>
+           ${hasContent ? `<button data-act="content_removed" data-id="${esc(r.id)}">Remove content</button>` : ''}
+           ${r.reported_suspended ? '' : `<button class="danger" data-act="user_suspended" data-id="${esc(r.id)}">Suspend user</button>`}`}
+    </div></div>`;
+}
+async function act(id, action) {
+  const r = state.reports.find((x) => x.id === id); if (!r) return;
+  const name = r.reported_name || 'this user';
+  const ask = { dismissed: 'Dismiss this report? No action will be taken.', content_removed: 'Delete the reported content for everyone?',
+    user_suspended: `Suspend ${name}? They won't be able to post anywhere, and the reported content will be deleted.`, unsuspend: `Lift the suspension for ${name}?` }[action];
+  if (!window.confirm(ask)) return;
+  const { error } = action === 'unsuspend'
+    ? await sb.rpc('admin_unsuspend_user', { target: r.reported_id })
+    : await sb.rpc('admin_resolve_report', { report_id: id, action });
+  toast(error ? error.message : 'Done.');
+  loadReports();
+}
+
+// ---------- suggestions ----------
+async function loadSuggestions() {
+  const { data, error } = await sb.rpc('admin_list_suggestions', { include_reviewed: false });
+  if (error) return main().innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  const rows = data || [];
+  const nav = app.querySelector('nav button[data-tab="suggestions"]');
+  nav.innerHTML = 'Suggestions' + (rows.length ? `<span class="badge">${rows.length}</span>` : '');
+  const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+  main().innerHTML = rows.length ? rows.map((r) => `
+    <div class="card" data-id="${esc(r.id)}">
+      <div class="row spread"><strong>${r.kind === 'circle' ? 'New circle' : 'Prompt for ' + esc(r.circle_name || 'a circle')}</strong><span class="muted">${esc(ago(r.created_at))}</span></div>
+      <div class="quote">${esc(r.title)}${r.details ? `<div class="muted" style="margin-top:4px">${esc(r.details)}</div>` : ''}</div>
+      <div class="muted">from <b style="color:var(--ink)">${esc(r.user_name || 'a member')}</b></div>
+      <div class="row" style="margin-top:10px">
+        ${r.kind === 'prompt' ? `<label class="muted row">Run on <input type="date" class="pdate" value="${tomorrow}" style="width:170px"></label>` : ''}
+        <button class="primary" data-approve>Approve</button><button data-decline>Decline</button>
+      </div>
+      ${r.kind === 'circle' ? '<p class="muted" style="margin:8px 0 0">Approving creates the circle with you as host and adds the suggester as a member. Edit its color and topic in the Circles tab.</p>' : ''}
+    </div>`).join('') : '<div class="empty">No suggestions waiting.</div>';
+  main().querySelectorAll('.card[data-id]').forEach((card) => {
+    const id = card.dataset.id;
+    const go = async (approve) => {
+      if (!window.confirm(approve ? 'Approve this suggestion?' : 'Decline this suggestion?')) return;
+      const pd = card.querySelector('.pdate');
+      const { error } = await sb.rpc('admin_review_suggestion', { suggestion_id: id, approve, prompt_date: pd ? pd.value || null : null });
+      toast(error ? error.message : approve ? 'Approved and live.' : 'Declined.');
+      loadSuggestions();
+    };
+    card.querySelector('[data-approve]').onclick = () => go(true);
+    card.querySelector('[data-decline]').onclick = () => go(false);
+  });
+}
+
+// ---------- circles list (shared) ----------
+async function fetchCircles() {
+  const { data, error } = await sb.from('circles').select('id, name, description, topic_tag, cover_color, member_count, is_public, host_id').order('name');
+  if (error) throw error;
+  state.circles = data || [];
+  if (!state.circleId && state.circles[0]) state.circleId = state.circles[0].id;
+}
+
+// ---------- prompts ----------
+async function loadPrompts() {
+  try { await fetchCircles(); } catch (e) { return main().innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  if (!state.circles.length) return main().innerHTML = '<div class="empty">No circles yet. Add one in the Circles tab.</div>';
+  const today = localToday();
+  let q = sb.from('prompts').select('id, body, active_date, response_count').eq('circle_id', state.circleId).order('active_date').order('created_at');
+  if (!state.showPast) q = q.gte('active_date', today);
+  const { data, error } = await q;
+  if (error) return main().innerHTML = `<p class="err">${esc(error.message)}</p>`;
+  state.prompts = data || [];
+  const last = state.prompts.length ? state.prompts[state.prompts.length - 1].active_date : null;
+  const next = new Date(); next.setDate(next.getDate() + 1);
+  main().innerHTML = `
+    <div class="card">
+      <div class="row spread">
+        <div style="flex:1 1 240px"><div class="label">Circle</div>
+          <select id="circlePick">${state.circles.map((c) => `<option value="${esc(c.id)}" ${c.id === state.circleId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+        <label class="row muted" style="align-self:end"><input type="checkbox" id="showPast" style="width:auto" ${state.showPast ? 'checked' : ''}> Show past prompts</label>
+      </div>
+      <p class="muted" style="margin:10px 0 0">${last ? `Prompts scheduled through <b>${esc(fmtDate(last))}</b>.` : 'Nothing scheduled.'} The weekly task adds a current-events prompt every Wednesday and keeps two weeks filled.</p>
+    </div>
+    <div class="card">
+      <div class="label">Add a prompt</div>
+      <form id="addPrompt" class="row" style="align-items:start">
+        <input id="newDate" type="date" style="width:170px" value="${esc(last ? last : today)}" required>
+        <textarea id="newBody" placeholder="One warm, open question…" maxlength="300" style="flex:1 1 300px" required></textarea>
+        <button class="primary" type="submit">Add</button>
+      </form>
+    </div>
+    <div class="card">${state.prompts.length ? state.prompts.map((p) => `
+      <div class="prompt ${p.active_date === today ? 'today' : ''}" data-id="${esc(p.id)}">
+        <div class="date">${esc(fmtDate(p.active_date))}${p.active_date === today ? '<div class="muted">Today</div>' : ''}</div>
+        <textarea class="body" maxlength="300">${esc(p.body)}</textarea>
+        <div class="row" style="flex-wrap:nowrap">
+          <span class="muted" title="Answers">${esc(p.response_count)} ans.</span>
+          <button data-save>Save</button><button class="danger" data-del>Delete</button>
+        </div>
+      </div>`).join('') : '<div class="empty">No prompts in this range.</div>'}</div>`;
+  document.getElementById('circlePick').onchange = (e) => { state.circleId = e.target.value; loadPrompts(); };
+  document.getElementById('showPast').onchange = (e) => { state.showPast = e.target.checked; loadPrompts(); };
+  document.getElementById('addPrompt').onsubmit = async (e) => {
+    e.preventDefault();
+    const body = document.getElementById('newBody').value.trim(), active_date = document.getElementById('newDate').value;
+    if (!body) return;
+    const { error } = await sb.from('prompts').insert({ circle_id: state.circleId, body, active_date, created_by: state.user.id });
+    toast(error ? error.message : 'Prompt added.'); if (!error) loadPrompts();
+  };
+  main().querySelectorAll('.prompt').forEach((row) => {
+    const id = row.dataset.id;
+    row.querySelector('[data-save]').onclick = async () => {
+      const body = row.querySelector('.body').value.trim(); if (!body) return toast('A prompt cannot be empty.');
+      const { error } = await sb.from('prompts').update({ body }).eq('id', id);
+      toast(error ? error.message : 'Saved.');
+    };
+    row.querySelector('[data-del]').onclick = async () => {
+      if (!window.confirm('Delete this prompt? Any answers to it are deleted too.')) return;
+      const { error } = await sb.from('prompts').delete().eq('id', id);
+      toast(error ? error.message : 'Deleted.'); if (!error) loadPrompts();
+    };
+  });
+}
+
+// ---------- circles ----------
+async function loadCircles() {
+  try { await fetchCircles(); } catch (e) { return main().innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  main().innerHTML = `
+    <div class="row spread" style="margin-bottom:12px"><span class="muted">${state.circles.length} circles</span><button class="primary" id="newCircle">New circle</button></div>
+    <div id="newForm"></div>
+    <div class="grid">${state.circles.map((c) => `
+      <div class="card stack" data-id="${esc(c.id)}">
+        <div class="row"><span class="dot" style="background:${/^#[0-9a-f]{6}$/i.test(c.cover_color || '') ? c.cover_color : '#AA2246'}"></span><strong>${esc(c.name)}</strong><span class="muted" style="margin-left:auto">${esc(c.member_count)} members</span></div>
+        <input class="name" value="${esc(c.name)}" maxlength="60" aria-label="Name">
+        <textarea class="desc" maxlength="300" aria-label="Description">${esc(c.description || '')}</textarea>
+        <div class="row"><input class="tag" value="${esc(c.topic_tag || '')}" placeholder="topic" style="flex:1"><input class="color" type="color" value="${/^#[0-9a-f]{6}$/i.test(c.cover_color || '') ? c.cover_color : '#AA2246'}" style="width:52px;padding:2px"></div>
+        <div class="row"><button data-save>Save</button><button class="danger" data-del>Delete</button></div>
+      </div>`).join('')}</div>`;
+  document.getElementById('newCircle').onclick = () => {
+    document.getElementById('newForm').innerHTML = `
+      <form class="card stack" id="createForm">
+        <div class="label">New circle</div>
+        <input id="cName" placeholder="Name, e.g. Board Game Night" maxlength="60" required>
+        <textarea id="cDesc" placeholder="One line on what this circle is for" maxlength="300"></textarea>
+        <div class="row"><input id="cTag" placeholder="topic, e.g. games" style="flex:1"><input id="cColor" type="color" value="#6B4E71" style="width:52px;padding:2px"></div>
+        <div class="row"><button class="primary" type="submit">Create</button><button type="button" id="cCancel">Cancel</button></div>
+        <p class="muted" style="margin:0">You'll be its host. Add prompts for it in the Prompts tab, or the weekly task will fill the next two weeks on Sunday.</p>
+      </form>`;
+    document.getElementById('cCancel').onclick = () => document.getElementById('newForm').innerHTML = '';
+    document.getElementById('createForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const row = { name: document.getElementById('cName').value.trim(), description: document.getElementById('cDesc').value.trim() || null,
+        topic_tag: document.getElementById('cTag').value.trim() || null, cover_color: document.getElementById('cColor').value,
+        host_id: state.user.id, member_count: 0, is_public: true };
+      const { data, error } = await sb.from('circles').insert(row).select('id').single();
+      if (error) return toast(error.message);
+      const { error: mErr } = await sb.from('circle_members').insert({ circle_id: data.id, user_id: state.user.id, role: 'host' });
+      toast(mErr ? 'Circle created, but joining it as host failed: ' + mErr.message : 'Circle created.');
+      loadCircles();
+    };
+  };
+  main().querySelectorAll('.grid .card').forEach((card) => {
+    const id = card.dataset.id;
+    card.querySelector('[data-save]').onclick = async () => {
+      const upd = { name: card.querySelector('.name').value.trim(), description: card.querySelector('.desc').value.trim() || null,
+        topic_tag: card.querySelector('.tag').value.trim() || null, cover_color: card.querySelector('.color').value };
+      if (!upd.name) return toast('Name is required.');
+      const { error } = await sb.from('circles').update(upd).eq('id', id);
+      toast(error ? error.message : 'Saved.'); if (!error) loadCircles();
+    };
+    card.querySelector('[data-del]').onclick = async () => {
+      const c = state.circles.find((x) => x.id === id);
+      if (!window.confirm(`Delete "${c.name}"? Its members, prompts, answers and sessions are deleted too. This cannot be undone.`)) return;
+      const { error } = await sb.from('circles').delete().eq('id', id);
+      toast(error ? error.message : 'Circle deleted.'); if (!error) { if (state.circleId === id) state.circleId = null; loadCircles(); }
+    };
+  });
+}
+
+// ---------- start ----------
+sb.auth.onAuthStateChange((event, session) => {
+  if (['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT'].includes(event)) setTimeout(() => onSession(session), 0);
+});
+}
+</script>
+</body>
+</html>

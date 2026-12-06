@@ -1,20 +1,37 @@
+// One palette for the whole app: cream + burgundy, matching sign-in and the
+// circles screens. (Replaced the old dating-era navy/pink/purple theme.)
 export const COLORS = {
-  bg: '#1a1a2e',
-  bgLight: '#16213e',
-  bgCard: '#0f3460',
-  primary: '#e94560',
-  primaryLight: '#ff6b6b',
-  secondary: '#533483',
-  accent: '#7c3aed',
-  text: '#ffffff',
-  textSecondary: '#a0a0b8',
-  textMuted: '#6b6b80',
-  border: '#2a2a4a',
-  success: '#4ade80',
-  warning: '#fbbf24',
-  danger: '#ef4444',
-  inputBg: '#1e1e3a',
+  bg: '#F7F3EF',
+  bgLight: '#FFFFFF',
+  bgCard: '#FFFFFF',
+  primary: '#AA2246',
+  primaryLight: '#C4506D',
+  onPrimary: '#FFFFFF',
+  secondary: '#7A6380',
+  accent: '#7A6380',      // soft plum (was bright purple)
+  text: '#1E1A1D',
+  textSecondary: '#6B6168',
+  textMuted: '#9A8F96',
+  border: '#ECE5DF',
+  success: '#3E7D5A',
+  warning: '#B7791F',
+  danger: '#B3261E',
+  inputBg: '#FFFFFF',
+  chipBg: '#EFE7E1',
   cardShadow: '#000000',
+};
+
+// Soft palette for the front door (splash, login, sign-up), matching the
+// colors the circles screens already use (Home, Circles, Circle).
+export const AUTH_COLORS = {
+  bg: '#F7F3EF',
+  inputBg: '#FFFFFF',
+  primary: '#AA2246',
+  onPrimary: '#FFFFFF',
+  text: '#1E1A1D',
+  textSecondary: '#6B6168',
+  textMuted: '#9A8F96',
+  border: '#ECE5DF',
 };
 
 export const FONTS = {
@@ -51,4 +68,9 @@ export const PROMPTS = [
 ];
 
 export const PERSONALITY_TYPES = ['Introvert', 'Ambivert', 'Extrovert'];
-export const LOOKING_FOR = ['Friendship', 'Dating', 'Long-term', 'Not sure yet'];
+
+export const INTEREST_OPTIONS = [
+  'Books', 'Gaming', 'Cooking', 'Hiking', 'Art', 'Music',
+  'Movies', 'Photography', 'Writing', 'Yoga', 'Plants',
+  'Board Games', 'Anime', 'Podcasts', 'Crafts', 'Astronomy',
+];
