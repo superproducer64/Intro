@@ -13,16 +13,16 @@ export default function PrivacyPolicyScreen({ navigation }) {
         <View style={{ width: 60 }} />
       </View>
 
-      <Text style={styles.updated}>Last updated: March 1, 2026</Text>
+      <Text style={styles.updated}>Last updated: December 5, 2026</Text>
 
       <Text style={styles.sectionTitle}>1. Information We Collect</Text>
-      <Text style={styles.body}>We collect information you provide directly, including your name, email address, age, location, bio, interests, and profile prompts. We also collect messages you send through the app.</Text>
+      <Text style={styles.body}>We collect information you provide directly: your name, email address, age, profile photos, bio, interests, profile prompts, and an optional city you can type into your profile. We also collect what you post in the app, including prompt answers, Café messages, circle suggestions, and any reports you submit. We do not use your device's GPS or track your precise location.</Text>
 
       <Text style={styles.sectionTitle}>2. How We Use Your Information</Text>
-      <Text style={styles.body}>We use your information to provide and improve the Intro dating service, including matching you with compatible users, enabling messaging, and personalizing your experience.</Text>
+      <Text style={styles.body}>We use your information to run and improve Intro: showing your profile and posts to members of the circles you join, delivering prompts and session updates, sending account emails such as sign-up confirmation, and keeping the community safe through moderation and abuse reports.</Text>
 
       <Text style={styles.sectionTitle}>3. Data Sharing</Text>
-      <Text style={styles.body}>We do not sell your personal information. Your profile information is visible to other users of the app. We may share data with service providers who help operate our platform.</Text>
+      <Text style={styles.body}>We do not sell your personal information and we do not show ads. Your profile and posts are visible to other Intro members. We share data only with service providers who help run the app, such as our database and hosting provider and our email delivery provider, and only as needed to operate Intro.</Text>
 
       <Text style={styles.sectionTitle}>4. Data Security</Text>
       <Text style={styles.body}>We implement industry-standard security measures to protect your data, including encrypted passwords and secure data transmission.</Text>

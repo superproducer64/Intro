@@ -76,6 +76,27 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // Blocking must be effective everywhere, calls included — the video_calls
+    // RLS policies enforce this too (see the block_video_calls_between_blocked_users
+    // migration), but check explicitly here so a blocked pair gets a clear 403
+    // instead of paying for a Daily room first and failing on the insert after.
+    const { data: blocked, error: blockedError } = await supabase.rpc("is_blocked", {
+      a: match.user1_id,
+      b: match.user2_id,
+    });
+    if (blockedError) {
+      return new Response(
+        JSON.stringify({ error: "Failed to check block status", detail: blockedError.message }),
+        { status: 500, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (blocked) {
+      return new Response(JSON.stringify({ error: "Not available for this match" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     // Create the actual Daily room server-side. The Daily API key never reaches the client.
     const roomName = `intro-${match_id}-${Date.now()}`;
     const roomExp = Math.floor(Date.now() / 1000) + 60 * 60; // room expires 1 hour after creation

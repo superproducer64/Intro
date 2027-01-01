@@ -66,11 +66,22 @@ function birthdateToAge(birthdate) {
 }
 
 // ==================== AUTH ====================
-export async function register({ name, email, password, age, bio, personalityType, lookingFor, interests, location }) {
+// Register only collects what's legally/structurally required before an account
+// can exist: name, age (18+ gate, enforced client-side here and again by the DB
+// CHECK constraint), email, password. Everything else (location, personality,
+// bio, interests) is collected exactly once, later, in ProfileSetupScreen —
+// never here — because when email confirmation is required (the common case)
+// there is no session yet to write a profile row against, and anything asked
+// at this step would otherwise be silently discarded.
+//
+// age/name are carried in the auth user's metadata (not just written straight
+// to `profiles`) so they survive the email-confirmation gap even when no
+// session exists yet; ProfileSetupScreen/updateProfile recovers them from there.
+export async function register({ name, email, password, age }) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { name } },
+    options: { data: { name, age } },
   });
   if (error) throw new Error(error.message);
 
@@ -79,17 +90,10 @@ export async function register({ name, email, password, age, bio, personalityTyp
     return { ...data, needsEmailConfirmation: true };
   }
 
-  const profileUpdates = {};
-  if (age != null) profileUpdates.birthdate = ageToBirthdate(age);
-  if (bio) profileUpdates.bio = bio;
-  if (personalityType) profileUpdates.personality_type = personalityType;
-  if (lookingFor) profileUpdates.looking_for = lookingFor;
-  if (location) profileUpdates.location = location;
-
-  if (Object.keys(profileUpdates).length > 0) {
+  if (age != null) {
     const { error: profileError } = await supabase
       .from('profiles')
-      .update(profileUpdates)
+      .update({ birthdate: ageToBirthdate(age) })
       .eq('id', data.user.id);
     if (profileError) {
       if (profileError.message.includes('profiles_birthdate_min_age')) {
@@ -97,16 +101,6 @@ export async function register({ name, email, password, age, bio, personalityTyp
       }
       throw new Error(profileError.message);
     }
-  }
-
-  try {
-    if (interests && interests.length > 0) {
-      const interestRows = interests.map(interest => ({ user_id: data.user.id, interest }));
-      const { error: interestsError } = await supabase.from('interests').insert(interestRows);
-      if (interestsError) console.warn('Interests insert failed:', interestsError.message);
-    }
-  } catch (interestEx) {
-    console.warn('Interests insert threw:', interestEx.message);
   }
 
   return data;
@@ -140,9 +134,55 @@ export async function appleSignIn(identityToken, name, email) {
   return { ...data, isNewUser: !profile?.birthdate };
 }
 
+// Lightweight, dedicated check for the 18+ onboarding gate (AgeGate) — fetches
+// only the birthdate column rather than the full profile payload getProfile()
+// returns, since this runs on every cold start, login, and signup before the
+// rest of the app is reachable. Server-verified: a NULL birthdate means the
+// profiles row has never had age/onboarding completed (register() returns
+// before writing birthdate when email confirmation is pending), regardless of
+// what a device's local storage might otherwise claim.
+export async function hasCompletedAgeOnboarding() {
+  const user = getUser();
+  if (!user) return false;
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('birthdate')
+    .eq('id', user.id)
+    .single();
+  if (error) throw new Error(error.message);
+  if (data?.birthdate) return true;
+
+  // Age was already entered at sign-up but couldn't be written yet because the
+  // email wasn't confirmed (no session). It rides along in user_metadata, so
+  // write it now instead of asking again. The DB CHECK constraint still
+  // enforces 18+, so a bad value just falls through to the AgeGate form.
+  const metaAge = parseInt(user.user_metadata?.age, 10);
+  if (!isNaN(metaAge) && metaAge >= 18 && metaAge <= 120) {
+    const { error: updErr } = await supabase
+      .from('profiles')
+      .update({ birthdate: ageToBirthdate(metaAge) })
+      .eq('id', user.id);
+    if (!updErr) return true;
+  }
+  return false;
+}
+
 export async function deleteAccount() {
   const user = getUser();
   if (!user) throw new Error('Not signed in');
+
+  // Remove uploaded media first. Deleting storage rows via SQL would orphan the files.
+  for (const bucket of ['profile-photos', 'profile-videos']) {
+    const { data: files } = await supabase.storage.from(bucket).list(user.id, { limit: 1000 });
+    if (files?.length) {
+      const { error: removeError } = await supabase.storage
+        .from(bucket)
+        .remove(files.map((f) => `${user.id}/${f.name}`));
+      if (removeError) throw new Error(removeError.message);
+    }
+  }
+
   const { error } = await supabase.rpc('delete_user');
   if (error) throw new Error(error.message);
   await logout();
@@ -162,9 +202,9 @@ export async function getProfiles() {
 
   let query = supabase
     .from('profiles')
-    .select('id, name, birthdate, bio, personality_type, looking_for, location, prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
+    .select('id, name, birthdate, bio, personality_type, looking_for, location, profile_prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
     .neq('id', user.id)
-    .order('sort_order', { foreignTable: 'prompts' })
+    .order('sort_order', { foreignTable: 'profile_prompts' })
     .order('sort_order', { foreignTable: 'profile_photos' });
   if (swipedIds.length) query = query.not('id', 'in', `(${swipedIds.join(',')})`);
 
@@ -180,7 +220,7 @@ export async function getProfiles() {
       bio: row.bio ?? '',
       photos: sortedPhotos.map((p) => p.photo_url),
       photo_url: sortedPhotos[0]?.photo_url ?? null,
-      prompts: (row.prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
+      prompts: (row.profile_prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
       personality_type: row.personality_type ?? null,
       looking_for: row.looking_for ?? null,
       location: row.location ?? null,
@@ -281,13 +321,13 @@ export async function unmatch(matchId) {
 export async function getMatchProfileCard(userId) {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, name, prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
+    .select('id, name, profile_prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
     .eq('id', userId)
     .single();
   if (error) throw new Error(error.message);
 
   const sortedPhotos = (data.profile_photos ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
-  const sortedPrompts = (data.prompts ?? [])
+  const sortedPrompts = (data.profile_prompts ?? [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer }));
@@ -309,13 +349,13 @@ export async function getMatchProfileCard(userId) {
 export async function getUserProfile(userId) {
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
+    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, profile_prompts(prompt_question, answer, sort_order), profile_photos(photo_url, sort_order), interests(interest)')
     .eq('id', userId)
     .single();
   if (error) throw new Error(error.message);
 
   const sortedPhotos = (data.profile_photos ?? []).slice().sort((a, b) => a.sort_order - b.sort_order);
-  const sortedPrompts = (data.prompts ?? [])
+  const sortedPrompts = (data.profile_prompts ?? [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer }));
@@ -333,6 +373,44 @@ export async function getUserProfile(userId) {
     prompts: sortedPrompts,
     interests: (data.interests ?? []).map((i) => i.interest).filter(Boolean),
   };
+}
+
+// ==================== CIRCLE MEMBERS ====================
+// Fellow members of a circle, host first, then by join date.
+// RLS (cm_select) only returns rows to members/host, and already hides
+// blocked and suspended users — so a non-member gets back just themselves (or nothing).
+export async function getCircleMembers(circleId) {
+  const { data: rows, error } = await supabase
+    .from('circle_members')
+    .select('user_id, role, joined_at')
+    .eq('circle_id', circleId);
+  if (error) throw new Error(error.message);
+  if (!rows?.length) return [];
+
+  const ids = rows.map((r) => r.user_id);
+  const { data: profs, error: pErr } = await supabase
+    .from('profiles')
+    .select('id, name, photo_url, profile_photos(photo_url, sort_order)')
+    .in('id', ids);
+  if (pErr) throw new Error(pErr.message);
+
+  const byId = Object.fromEntries((profs ?? []).map((p) => [p.id, p]));
+  return rows
+    .filter((r) => byId[r.user_id]) // skip anyone whose profile we can't see (e.g. blocked)
+    .map((r) => {
+      const p = byId[r.user_id];
+      const firstPhoto = (p.profile_photos ?? []).slice().sort((a, b) => a.sort_order - b.sort_order)[0]?.photo_url;
+      return {
+        userId: r.user_id,
+        role: r.role,
+        joinedAt: r.joined_at,
+        name: (p.name || 'Member').trim().split(/\s+/)[0], // first name only
+        photo: firstPhoto || p.photo_url || null,
+      };
+    })
+    .sort((a, b) =>
+      (a.role === 'host' ? 0 : 1) - (b.role === 'host' ? 0 : 1) ||
+      new Date(a.joinedAt) - new Date(b.joinedAt));
 }
 
 // ==================== CAFÉ ====================
@@ -550,13 +628,58 @@ export function unsubscribeFromVideoCalls() {
 }
 
 // ==================== SAFETY (report & block) ====================
-export async function reportUser(reportedUserId, reason, details) {
+// `context` optionally ties the report to specific content:
+// { type: 'cafe_message' | 'prompt_response', id, excerpt }
+export async function reportUser(reportedUserId, reason, details, context) {
   const user = getUser();
   if (!user) throw new Error('Not signed in');
 
-  const { error } = await supabase
-    .from('reports')
-    .insert({ reporter_id: user.id, reported_id: reportedUserId, reason, details });
+  const row = { reporter_id: user.id, reported_id: reportedUserId, reason, details };
+  if (context?.type) {
+    row.content_type = context.type;
+    row.content_id = context.id ?? null;
+    row.content_excerpt = context.excerpt ? String(context.excerpt).slice(0, 500) : null;
+  }
+
+  const { error } = await supabase.from('reports').insert(row);
+  if (error) throw new Error(error.message);
+}
+
+// ==================== MODERATION (admins only) ====================
+// Server-side checks live in the admin_* SQL functions; these calls fail
+// with "not_authorized" for anyone without an admin/moderator role.
+export async function isAdmin() {
+  const { data, error } = await supabase.rpc('is_admin');
+  if (error) return false;
+  return data === true;
+}
+
+export async function listReports(includeResolved = false) {
+  const { data, error } = await supabase.rpc('admin_list_reports', { include_resolved: includeResolved });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// action: 'dismissed' | 'content_removed' | 'user_suspended'
+export async function resolveReport(reportId, action) {
+  const { error } = await supabase.rpc('admin_resolve_report', { report_id: reportId, action });
+  if (error) throw new Error(error.message);
+}
+
+export async function unsuspendUser(userId) {
+  const { error } = await supabase.rpc('admin_unsuspend_user', { target: userId });
+  if (error) throw new Error(error.message);
+}
+
+export async function listSuggestions(includeReviewed = false) {
+  const { data, error } = await supabase.rpc('admin_list_suggestions', { include_reviewed: includeReviewed });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+// approve=true turns it into a real circle (you host) or a prompt (tomorrow by default)
+export async function reviewSuggestion(suggestionId, approve, promptDate = null) {
+  const { error } = await supabase.rpc('admin_review_suggestion', { suggestion_id: suggestionId, approve, prompt_date: promptDate });
   if (error) throw new Error(error.message);
 }
 
@@ -570,6 +693,39 @@ export async function blockUser(blockedUserId) {
   if (error) throw new Error(error.message);
 }
 
+// For the Privacy settings screen — lets a user review and undo their own
+// blocks. RLS ("manage own blocks": auth.uid() = blocker_id) already scopes
+// this to rows the caller created, so no new policy was needed.
+export async function getBlockedUsers() {
+  const user = getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from('blocks')
+    .select('blocked_id, created_at, blocked:profiles!blocks_blocked_id_fkey(id, name)')
+    .eq('blocker_id', user.id)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+
+  return (data || []).map((row) => ({
+    id: row.blocked_id,
+    name: row.blocked?.name || 'Deleted user',
+    blockedAt: row.created_at,
+  }));
+}
+
+export async function unblockUser(blockedUserId) {
+  const user = getUser();
+  if (!user) throw new Error('Not signed in');
+
+  const { error } = await supabase
+    .from('blocks')
+    .delete()
+    .eq('blocker_id', user.id)
+    .eq('blocked_id', blockedUserId);
+  if (error) throw new Error(error.message);
+}
+
 // ==================== OTHER ====================
 export async function getProfile() {
   const user = getUser();
@@ -577,9 +733,9 @@ export async function getProfile() {
 
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
+    .select('id, name, birthdate, bio, personality_type, looking_for, location, video_url, profile_prompts(prompt_question, answer, sort_order), profile_photos(id, photo_url, sort_order)')
     .eq('id', user.id)
-    .order('sort_order', { foreignTable: 'prompts' })
+    .order('sort_order', { foreignTable: 'profile_prompts' })
     .single();
   if (error) throw new Error(error.message);
 
@@ -596,27 +752,39 @@ export async function getProfile() {
     personality_type: data.personality_type ?? null,
     looking_for: data.looking_for ?? null,
     location: data.location ?? null,
-    prompts: (data.prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
+    prompts: (data.profile_prompts ?? []).map((p) => ({ prompt_question: p.prompt_question, prompt_answer: p.answer })),
   };
 }
 
-export async function updateProfile({ name, age, bio, location, personalityType, lookingFor } = {}) {
+// The single authoritative profile-completion call. ProfileSetupScreen calls
+// this once, after a real session exists, with whatever the user filled in.
+// If name/age never made it into `profiles` (the email-confirmation path,
+// where register() couldn't write them yet), they're recovered here from the
+// auth user's metadata so nothing has to be re-asked on screen.
+export async function updateProfile({ name, age, bio, location, personalityType, interests } = {}) {
   const user = getUser();
   if (!user) throw new Error('Not signed in');
 
   const updates = { updated_at: new Date().toISOString() };
-  if (name !== undefined) updates.name = name;
-  if (age !== undefined && age !== null) updates.birthdate = ageToBirthdate(age);
+  const metaName = name !== undefined ? name : user.user_metadata?.name;
+  const metaAge = age !== undefined && age !== null ? age : user.user_metadata?.age;
+  if (metaName !== undefined) updates.name = metaName;
+  if (metaAge !== undefined && metaAge !== null) updates.birthdate = ageToBirthdate(metaAge);
   if (bio !== undefined) updates.bio = bio;
   if (location !== undefined) updates.location = location;
   if (personalityType !== undefined) updates.personality_type = personalityType;
-  if (lookingFor !== undefined) updates.looking_for = lookingFor;
 
   const { error } = await supabase
     .from('profiles')
     .update(updates)
     .eq('id', user.id);
   if (error) throw new Error(error.message);
+
+  if (interests && interests.length > 0) {
+    const interestRows = interests.map((interest) => ({ user_id: user.id, interest }));
+    const { error: interestsError } = await supabase.from('interests').insert(interestRows);
+    if (interestsError) console.warn('Interests insert failed:', interestsError.message);
+  }
 }
 
 export async function getMessages(matchUserId) {
@@ -789,7 +957,7 @@ export async function savePrompts(prompts) {
     sort_order: index,
   }));
   const { error } = await supabase
-    .from('prompts')
+    .from('profile_prompts')
     .upsert(rows, { onConflict: 'user_id,prompt_question' });
   if (error) throw new Error(error.message);
 
@@ -801,7 +969,7 @@ export async function savePrompts(prompts) {
   const droppedQuestions = PROMPTS.filter((q) => !keptQuestions.includes(q));
   if (droppedQuestions.length > 0) {
     const { error: cleanupError } = await supabase
-      .from('prompts')
+      .from('profile_prompts')
       .delete()
       .eq('user_id', user.id)
       .in('prompt_question', droppedQuestions);
@@ -889,21 +1057,28 @@ export async function uploadPhoto(userId, localUri) {
 }
 
 export async function deletePhoto(photoId, storagePath) {
+  // Row first: if it can't be deleted we stop, so we never leave a profile
+  // pointing at a file that no longer exists (that's what blanked tiles).
+  const { error } = await supabase.from('profile_photos').delete().eq('id', photoId);
+  if (error) throw new Error(error.message);
+
   if (storagePath) {
     const { error: storageError } = await supabase.storage.from('profile-photos').remove([storagePath]);
     if (storageError) console.warn('Photo storage delete failed:', storageError.message);
   }
-
-  const { error } = await supabase.from('profile_photos').delete().eq('id', photoId);
-  if (error) console.warn('Photo row delete failed:', error.message);
 }
 
 export async function reorderPhotos(updates) {
   // updates: Array<{ id: uuid, sort_order: number }>
-  const { error } = await supabase
-    .from('profile_photos')
-    .upsert(updates, { onConflict: 'id' });
-  if (error) throw new Error(error.message);
+  // Plain per-row UPDATEs. (An upsert is an INSERT under the hood, which the
+  // insert policy rejects because the rows carry no user_id.)
+  const results = await Promise.all(
+    updates.map(({ id, sort_order }) =>
+      supabase.from('profile_photos').update({ sort_order }).eq('id', id)
+    )
+  );
+  const failed = results.find((r) => r.error);
+  if (failed) throw new Error(failed.error.message);
 }
 
 // supabase-js's storage `.upload()` is fetch-based and reports no progress events.
@@ -933,8 +1108,6 @@ function uploadLocalFileWithProgress(bucket, path, localUri, contentType, onProg
         'x-upsert': 'false',
       },
       onProgress: ({ bytesSent, totalBytes }) => {
-        // TEMP DIAGNOSTIC — remove once on-device testing confirms real percentage updates.
-        console.log('[uploadVideo progress]', bytesSent, '/', totalBytes);
         if (onProgress && totalBytes > 0) onProgress(bytesSent / totalBytes);
       },
     })

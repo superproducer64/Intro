@@ -1,11 +1,16 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image, Dimensions } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ActivityIndicator, Image, Dimensions, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import { NestableScrollContainer, NestableDraggableFlatList } from 'react-native-draggable-flatlist';
-import { COLORS, SPACING, BORDER_RADIUS, PROMPTS, PERSONALITY_TYPES, LOOKING_FOR } from '../../constants/theme';
+import { NestableScrollContainer } from 'react-native-draggable-flatlist';
+import { COLORS, SPACING, BORDER_RADIUS, PROMPTS, PERSONALITY_TYPES } from '../../constants/theme';
 import * as api from '../../services/api';
+import { supabase } from '../../services/supabase';
 import InlineVideoPlayer from '../../components/InlineVideoPlayer';
+
+// Profile video is off for V1: picking/playing video was crashing the app,
+// and it isn't part of the circles launch. Flip to true to bring it back.
+const SHOW_PROFILE_VIDEO = false;
 
 const GRID_GAP = SPACING.sm;
 const GRID_PADDING = SPACING.lg;
@@ -29,13 +34,13 @@ function buildEditPrompts(existingPrompts = []) {
 
 export default function ProfileScreen({ navigation }) {
   const [profile, setProfile] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
   const [bio, setBio] = useState('');
   const [location, setLocation] = useState('');
   const [personalityType, setPersonalityType] = useState('');
-  const [lookingFor, setLookingFor] = useState('');
   const [editPrompts, setEditPrompts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [photos, setPhotos] = useState([]);
@@ -43,6 +48,27 @@ export default function ProfileScreen({ navigation }) {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [videoUploadProgress, setVideoUploadProgress] = useState(null);
+  const [myCircles, setMyCircles] = useState([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // First 3 circles the user belongs to, for the "My Circles" shortcut.
+  const loadMyCircles = async () => {
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const uid = userData?.user?.id;
+      if (!uid) return;
+      const { data, error } = await supabase
+        .from('circle_members')
+        .select('joined_at, circles ( id, name, cover_color, member_count )')
+        .eq('user_id', uid)
+        .order('joined_at', { ascending: true })
+        .limit(3);
+      if (error) throw error;
+      setMyCircles((data || []).map((m) => m.circles).filter(Boolean));
+    } catch (e) {
+      console.warn('loadMyCircles:', e?.message || e);
+    }
+  };
 
   const loadProfile = async () => {
     try {
@@ -53,9 +79,10 @@ export default function ProfileScreen({ navigation }) {
       setBio(data.bio || '');
       setLocation(data.location || '');
       setPersonalityType(data.personality_type || '');
-      setLookingFor(data.looking_for || '');
       setEditPrompts(buildEditPrompts(data.prompts));
       setVideo(data.video_url || null);
+
+      api.isAdmin().then(setIsAdmin).catch(() => setIsAdmin(false));
 
       const user = api.getUser();
       if (user) {
@@ -69,7 +96,32 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
-  useFocusEffect(useCallback(() => { loadProfile(); }, []));
+  useFocusEffect(useCallback(() => { loadProfile(); loadMyCircles(); }, []));
+
+  const handleLogout = () => {
+    Alert.alert('Log Out', 'Are you sure you want to log out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log Out',
+        style: 'destructive',
+        onPress: async () => {
+          await api.logout();
+          // Same navigator Settings resets from (tabs -> authenticated stack)
+          const stack = navigation.getParent()?.getParent() ?? navigation;
+          stack.reset({ index: 0, routes: [{ name: 'Login' }] });
+        },
+      },
+    ]);
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([loadProfile(), loadMyCircles()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleSave = async () => {
     if (!name.trim()) {
@@ -92,7 +144,6 @@ export default function ProfileScreen({ navigation }) {
         bio,
         location,
         personalityType,
-        lookingFor,
       });
 
       const filledPrompts = editPrompts.filter((p) => p.answer.trim());
@@ -132,7 +183,10 @@ export default function ProfileScreen({ navigation }) {
 
   const handleAddPhotos = async () => {
     const user = api.getUser();
-    if (!user) return;
+    if (!user) {
+      Alert.alert('Signed out', 'Your session expired. Please log out and back in.');
+      return;
+    }
     const remaining = api.MAX_PHOTOS - photos.length;
     if (remaining <= 0) return;
 
@@ -181,19 +235,13 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
-  const handleReorderPhotos = async ({ data }) => {
-    setPhotos(data);
-    try {
-      const updates = data.map((p, index) => ({ id: p.id, sort_order: index }));
-      await api.reorderPhotos(updates);
-    } catch (e) {
-      Alert.alert('Error', 'Could not save the new photo order.');
-    }
-  };
 
   const handleAddVideo = async () => {
     const user = api.getUser();
-    if (!user) return;
+    if (!user) {
+      Alert.alert('Signed out', 'Your session expired. Please log out and back in.');
+      return;
+    }
 
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -243,7 +291,10 @@ export default function ProfileScreen({ navigation }) {
         style: 'destructive',
         onPress: async () => {
           const user = api.getUser();
-          if (!user) return;
+          if (!user) {
+            Alert.alert('Signed out', 'Your session expired. Please log out and back in.');
+            return;
+          }
           try {
             await api.deleteVideo(user.id, api.videoStoragePath(video));
             setVideo(null);
@@ -277,16 +328,43 @@ export default function ProfileScreen({ navigation }) {
     );
   };
 
-  const renderPhotoItem = ({ item, getIndex, drag, isActive }) => {
-    const isLastInRow = getIndex() % 3 === 2;
+  // Tap a photo for options. (Drag-to-reorder fought with page scrolling,
+  // so "Make main photo" replaces it.)
+  const handlePhotoPress = (photo, index) => {
+    const options = [{ text: 'Cancel', style: 'cancel' }];
+    if (index > 0) {
+      options.push({
+        text: 'Make main photo',
+        onPress: async () => {
+          const reordered = [photo, ...photos.filter((p) => p.id !== photo.id)];
+          const previous = photos;
+          setPhotos(reordered);
+          try {
+            await api.reorderPhotos(reordered.map((p, i) => ({ id: p.id, sort_order: i })));
+          } catch (e) {
+            setPhotos(previous);
+            Alert.alert('Error', 'Could not change your main photo. Please try again.');
+          }
+        },
+      });
+    }
+    options.push({ text: 'Remove', style: 'destructive', onPress: () => handleDeletePhoto(photo) });
+    Alert.alert(index === 0 ? 'Main photo' : 'Photo', undefined, options);
+  };
+
+  const renderPhoto = (item, index) => {
+    const isLastInRow = index % 3 === 2;
     return (
       <TouchableOpacity
-        style={[styles.photoCell, isLastInRow && styles.photoCellNoMargin, isActive && styles.photoCellActive]}
-        onLongPress={drag}
-        onPress={() => handleDeletePhoto(item)}
-        delayLongPress={200}
+        key={item.id}
+        style={[styles.photoCell, isLastInRow && styles.photoCellNoMargin]}
+        onPress={() => handlePhotoPress(item, index)}
+        activeOpacity={0.8}
       >
         <Image source={{ uri: item.photo_url }} style={styles.photoImage} />
+        {index === 0 && (
+          <View style={styles.mainBadge}><Text style={styles.mainBadgeText}>Main</Text></View>
+        )}
       </TouchableOpacity>
     );
   };
@@ -296,12 +374,23 @@ export default function ProfileScreen({ navigation }) {
   }
 
   return (
-    <NestableScrollContainer style={styles.container} contentContainerStyle={styles.scroll}>
+    <NestableScrollContainer
+      style={styles.container}
+      contentContainerStyle={styles.scroll}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
+    >
       <View style={styles.headerRow}>
         <Text style={styles.header}>Profile</Text>
-        <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
-          <Text style={styles.settingsIcon}>⚙</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          {isAdmin && (
+            <TouchableOpacity style={styles.adminPill} onPress={() => navigation.navigate('Moderation')}>
+              <Text style={styles.adminPillText}>Moderation</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity onPress={() => navigation.navigate('Settings')}>
+            <Text style={styles.settingsIcon}>⚙</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View style={styles.avatarContainer}>
@@ -334,19 +423,6 @@ export default function ProfileScreen({ navigation }) {
                 onPress={() => setPersonalityType(p)}
               >
                 <Text style={[styles.optionText, personalityType === p && styles.optionTextActive]}>{p}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={styles.label}>Looking For</Text>
-          <View style={styles.optionRow}>
-            {LOOKING_FOR.map((l) => (
-              <TouchableOpacity
-                key={l}
-                style={[styles.option, lookingFor === l && styles.optionActive]}
-                onPress={() => setLookingFor(l)}
-              >
-                <Text style={[styles.optionText, lookingFor === l && styles.optionTextActive]}>{l}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -387,7 +463,6 @@ export default function ProfileScreen({ navigation }) {
           <Text style={styles.name}>{profile?.name}{profile?.age ? `, ${profile.age}` : ''}</Text>
           {profile?.location && <Text style={styles.detail}>📍 {profile.location}</Text>}
           {profile?.personality_type && <Text style={styles.detail}>{profile.personality_type}</Text>}
-          {profile?.looking_for && <Text style={styles.detail}>Looking for: {profile.looking_for}</Text>}
           {profile?.bio && <Text style={styles.bio}>{profile.bio}</Text>}
 
           {profile?.interests?.length > 0 && (
@@ -417,18 +492,43 @@ export default function ProfileScreen({ navigation }) {
         </View>
       )}
 
+      {!editing && (
+        <View style={styles.section}>
+          <View style={styles.circlesHeader}>
+            <Text style={[styles.sectionTitle, styles.circlesTitle]}>My Circles</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('Matches')}>
+              <Text style={styles.seeAll}>See all</Text>
+            </TouchableOpacity>
+          </View>
+          {myCircles.length > 0 ? (
+            myCircles.map((c) => (
+              <TouchableOpacity
+                key={c.id}
+                style={styles.circleRow}
+                onPress={() => navigation.navigate('Circle', { circleId: c.id, circleName: c.name })}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.circleSwatch, { backgroundColor: c.cover_color || COLORS.primary }]} />
+                <View style={styles.circleInfo}>
+                  <Text style={styles.circleName} numberOfLines={1}>{c.name}</Text>
+                  <Text style={styles.circleMeta}>
+                    {c.member_count ?? 0} {c.member_count === 1 ? 'member' : 'members'}
+                  </Text>
+                </View>
+                <Text style={styles.circleArrow}>›</Text>
+              </TouchableOpacity>
+            ))
+          ) : (
+            <Text style={styles.sectionHint}>You haven't joined a circle yet.</Text>
+          )}
+        </View>
+      )}
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Photos</Text>
-        <Text style={styles.sectionHint}>Tap to remove · Hold and drag to reorder</Text>
+        <Text style={styles.sectionHint}>Tap a photo to make it your main photo or remove it</Text>
 
-        <NestableDraggableFlatList
-          data={photos}
-          keyExtractor={(item) => item.id}
-          numColumns={3}
-          scrollEnabled={false}
-          onDragEnd={handleReorderPhotos}
-          renderItem={renderPhotoItem}
-        />
+        <View style={styles.photoGrid}>{photos.map(renderPhoto)}</View>
 
         {photos.length < api.MAX_PHOTOS && (
           <TouchableOpacity style={styles.addPhotoCell} onPress={handleAddPhotos} disabled={uploadingPhoto}>
@@ -444,6 +544,7 @@ export default function ProfileScreen({ navigation }) {
         )}
       </View>
 
+      {SHOW_PROFILE_VIDEO && (
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Video</Text>
 
@@ -479,6 +580,11 @@ export default function ProfileScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
+      )}
+
+      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+        <Text style={styles.logoutText}>Log out</Text>
+      </TouchableOpacity>
     </NestableScrollContainer>
   );
 }
@@ -488,10 +594,15 @@ const styles = StyleSheet.create({
   scroll: { padding: SPACING.lg, paddingTop: SPACING.xxl },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bg },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.lg },
+  logoutBtn: { marginTop: SPACING.xl, marginBottom: SPACING.xl, paddingVertical: SPACING.md, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.bgLight, alignItems: 'center' },
+  logoutText: { color: COLORS.primary, fontSize: 16, fontWeight: '600' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md },
+  adminPill: { borderWidth: 1, borderColor: COLORS.primary, borderRadius: BORDER_RADIUS.round, paddingHorizontal: SPACING.sm + 2, paddingVertical: 4 },
+  adminPillText: { color: COLORS.primary, fontSize: 13, fontWeight: '600' },
   header: { fontSize: 24, fontWeight: 'bold', color: COLORS.text },
   settingsIcon: { fontSize: 24, color: COLORS.textSecondary },
   avatarContainer: { alignItems: 'center', marginBottom: SPACING.lg },
-  avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: COLORS.bgCard, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+  avatar: { width: 100, height: 100, borderRadius: 50, backgroundColor: COLORS.chipBg, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 40, color: COLORS.primary, fontWeight: 'bold' },
   info: { alignItems: 'center', gap: SPACING.sm },
@@ -500,7 +611,7 @@ const styles = StyleSheet.create({
   bio: { fontSize: 15, color: COLORS.text, textAlign: 'center', lineHeight: 22, marginTop: SPACING.sm },
   interestRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SPACING.xs, marginTop: SPACING.sm },
   interestTag: { backgroundColor: COLORS.accent, borderRadius: BORDER_RADIUS.round, paddingHorizontal: SPACING.sm, paddingVertical: 4 },
-  interestText: { color: COLORS.text, fontSize: 13 },
+  interestText: { color: COLORS.onPrimary, fontSize: 13 },
   promptsSection: { width: '100%', marginTop: SPACING.md, gap: SPACING.sm },
   promptCard: { backgroundColor: COLORS.bgLight, borderRadius: BORDER_RADIUS.md, padding: SPACING.md, borderWidth: 1, borderColor: COLORS.border },
   promptQ: { fontSize: 13, color: COLORS.primary, fontWeight: '600', marginBottom: 4 },
@@ -519,7 +630,7 @@ const styles = StyleSheet.create({
   },
   optionActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   optionText: { color: COLORS.textSecondary, fontSize: 14 },
-  optionTextActive: { color: COLORS.text, fontWeight: '600' },
+  optionTextActive: { color: COLORS.onPrimary, fontWeight: '600' },
   editPromptCard: {
     backgroundColor: COLORS.bgLight, borderRadius: BORDER_RADIUS.lg,
     padding: SPACING.md, borderWidth: 1, borderColor: COLORS.border,
@@ -537,13 +648,29 @@ const styles = StyleSheet.create({
   cancelBtn: { flex: 1, padding: SPACING.md, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center' },
   cancelText: { color: COLORS.textSecondary, fontSize: 16 },
   saveBtn: { flex: 2, padding: SPACING.md, borderRadius: BORDER_RADIUS.md, backgroundColor: COLORS.primary, alignItems: 'center' },
-  saveText: { color: COLORS.text, fontSize: 16, fontWeight: '600' },
+  saveText: { color: COLORS.onPrimary, fontSize: 16, fontWeight: '600' },
   section: { marginTop: SPACING.xl },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', color: COLORS.text, marginBottom: SPACING.xs },
   sectionHint: { fontSize: 13, color: COLORS.textMuted, marginBottom: SPACING.sm },
+  circlesHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.sm },
+  circlesTitle: { marginBottom: 0 },
+  seeAll: { fontSize: 14, fontWeight: '600', color: COLORS.primary },
+  circleRow: {
+    flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
+    backgroundColor: COLORS.bgLight, borderRadius: BORDER_RADIUS.md,
+    padding: SPACING.md, marginBottom: SPACING.xs,
+    borderWidth: 1, borderColor: COLORS.border,
+  },
+  circleSwatch: { width: 36, height: 36, borderRadius: 18 },
+  circleInfo: { flex: 1 },
+  circleName: { fontSize: 16, fontWeight: '600', color: COLORS.text },
+  circleMeta: { fontSize: 13, color: COLORS.textMuted },
+  circleArrow: { color: COLORS.textMuted, fontSize: 20 },
+  photoGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  mainBadge: { position: 'absolute', left: 6, bottom: 6, backgroundColor: COLORS.primary, borderRadius: BORDER_RADIUS.round, paddingHorizontal: 8, paddingVertical: 2 },
+  mainBadgeText: { color: COLORS.onPrimary, fontSize: 11, fontWeight: '700' },
   photoCell: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: BORDER_RADIUS.md, overflow: 'hidden', marginRight: GRID_GAP, marginBottom: GRID_GAP, backgroundColor: COLORS.bgLight },
   photoCellNoMargin: { marginRight: 0 },
-  photoCellActive: { opacity: 0.8, transform: [{ scale: 1.03 }] },
   photoImage: { width: '100%', height: '100%' },
   addPhotoCell: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: BORDER_RADIUS.md, borderWidth: 1, borderColor: COLORS.border, borderStyle: 'dashed', justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.bgLight },
   addPhotoIcon: { fontSize: 28, color: COLORS.primary, marginBottom: 2 },

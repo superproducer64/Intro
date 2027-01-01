@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Platform, KeyboardAvoidingView, ScrollView, Image } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { AUTH_COLORS as COLORS, SPACING, BORDER_RADIUS } from '../../constants/theme';
 import * as api from '../../services/api';
 
 let AppleAuthentication = null;
@@ -75,8 +76,16 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <StatusBar style="dark" />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.logoContainer}>
+          {/* Intro's mascot: Audrey's pencil koala, peeking from behind a tree */}
+          <Image
+            source={require('../../../assets/koala.png')}
+            style={styles.koala}
+            resizeMode="contain"
+            accessibilityLabel="A hand-drawn koala peeking out from behind a tree"
+          />
           <Text style={styles.logo}>INTRO</Text>
           <Text style={styles.tagline}>Connect Without Connecting</Text>
         </View>
@@ -129,7 +138,8 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bg },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: SPACING.lg },
-  logoContainer: { alignItems: 'center', marginBottom: SPACING.xxl },
+  logoContainer: { alignItems: 'center', marginBottom: SPACING.xl },
+  koala: { width: 130, height: 204, marginBottom: SPACING.md },
   logo: { fontSize: 48, fontWeight: 'bold', color: COLORS.primary, letterSpacing: 8 },
   tagline: { fontSize: 16, color: COLORS.textSecondary, marginTop: SPACING.sm },
   form: { gap: SPACING.md },
@@ -150,7 +160,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
   },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: COLORS.text, fontSize: 18, fontWeight: '600' },
+  buttonText: { color: COLORS.onPrimary, fontSize: 18, fontWeight: '600' },
   appleButton: { height: 50, marginTop: SPACING.sm },
   linkText: { color: COLORS.textSecondary, textAlign: 'center', marginTop: SPACING.lg },
   link: { color: COLORS.primary, fontWeight: '600' },

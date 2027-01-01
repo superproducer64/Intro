@@ -13,10 +13,10 @@ export default function TermsOfServiceScreen({ navigation }) {
         <View style={{ width: 60 }} />
       </View>
 
-      <Text style={styles.updated}>Last updated: April 8, 2026</Text>
+      <Text style={styles.updated}>Last updated: December 5, 2026</Text>
 
       <Text style={styles.body}>
-        Welcome to Intro. By using this app you agree to these Terms. You must be 18 or older to use Intro.
+        Welcome to Intro, a place for small-group conversation around shared interests. By using this app you agree to these Terms. You must be 18 or older to use Intro.
       </Text>
 
       <View style={styles.guidelinesBox}>
@@ -44,11 +44,11 @@ export default function TermsOfServiceScreen({ navigation }) {
       <View style={styles.moderationBox}>
         <Text style={styles.moderationHeading}>How to report a user</Text>
         <Text style={styles.body}>
-          Tap the <Text style={styles.bold}>•••</Text> button on any profile card in the Discover tab, then select <Text style={styles.bold}>Report User</Text>. Choose a category and add any details. Your report is kept confidential.
+          Tap <Text style={styles.bold}>Report / Block</Text> next to the person's name on any Café message or prompt answer, then select <Text style={styles.bold}>Report User</Text>. Choose a category and add any details. Your report is kept confidential.
         </Text>
         <Text style={styles.moderationHeading}>How to block a user</Text>
         <Text style={styles.body}>
-          Tap <Text style={styles.bold}>•••</Text> on a profile card, then tap <Text style={styles.bold}>Block User</Text>. The user is immediately removed from your feed, matches, and messages. They are not notified.
+          Tap <Text style={styles.bold}>Report / Block</Text> next to the person's name, then tap <Text style={styles.bold}>Block User</Text>. You'll no longer see each other's messages or prompt answers. They are not notified.
         </Text>
         <Text style={styles.moderationHeading}>Our commitment</Text>
         <Text style={styles.body}>
@@ -61,14 +61,14 @@ export default function TermsOfServiceScreen({ navigation }) {
         You are responsible for keeping your login credentials confidential and for all activity under your account. Provide accurate, truthful information on your profile.
       </Text>
 
-      <Text style={styles.sectionTitle}>Matchmaking</Text>
+      <Text style={styles.sectionTitle}>Circles, Prompts & the Café</Text>
       <Text style={styles.body}>
-        Intro offers algorithmic matching. The Intro team may review profiles to improve match quality. Any in-app outreach from Intro staff will clearly identify itself as coming from the Intro team — not a fellow user.
+        Intro is organized into circles: small groups built around a shared topic, each with a daily prompt and scheduled sessions. You can join or leave any circle at any time. What you post in a circle, a prompt answer, or the Café is visible to other members, so share only what you're comfortable with. Circles and prompts may be created or suggested by the Intro team or by members, and every suggestion is reviewed before it goes live.
       </Text>
 
-      <Text style={styles.sectionTitle}>Virtual Experiences</Text>
+      <Text style={styles.sectionTitle}>Your Content</Text>
       <Text style={styles.body}>
-        Shared experiences such as Movie Night may be powered by third-party providers. Intro is not responsible for third-party content or service availability.
+        You own what you post. By posting it, you give Intro permission to display it to other members inside the app so the service works. The Intro team may remove content that breaks these Terms. Any in-app message from Intro staff will clearly identify itself as coming from the Intro team, not a fellow member.
       </Text>
 
       <Text style={styles.sectionTitle}>Termination</Text>
@@ -78,7 +78,7 @@ export default function TermsOfServiceScreen({ navigation }) {
 
       <Text style={styles.sectionTitle}>Disclaimer</Text>
       <Text style={styles.body}>
-        Intro is provided "as is" without warranties. We do not guarantee matches, the accuracy of other users' profiles, or uninterrupted service availability.
+        Intro is provided "as is" without warranties. We do not guarantee the accuracy of what other members post or share on their profiles, or uninterrupted service availability.
       </Text>
 
       <Text style={styles.sectionTitle}>Contact Us</Text>

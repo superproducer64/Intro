@@ -4,7 +4,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { COLORS } from './src/constants/theme';
+import { COLORS, AUTH_COLORS } from './src/constants/theme';
 import AppNavigator from './src/navigation/AppNavigator';
 import * as api from './src/services/api';
 
@@ -30,7 +30,7 @@ function AppMain() {
           api.refreshUnreadCount();
         }
       } catch (e) {
-        console.warn('initAuth failed, proceeding as logged out:', e.message);
+        console.warn('[DEV] init error:', e.message);
       } finally {
         if (!cancelled) setReady(true);
       }
@@ -73,9 +73,9 @@ function AppMain() {
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={styles.container}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <NavigationContainer theme={{
-          dark: true,
+          dark: false,
           colors: { primary: COLORS.primary, background: COLORS.bg, card: COLORS.bgLight, text: COLORS.text, border: COLORS.border, notification: COLORS.primary },
           fonts: {
             regular: { fontFamily: 'System', fontWeight: '400' },
@@ -97,11 +97,6 @@ function AppMain() {
   );
 }
 
-// Explicit literal box instead of StyleSheet.absoluteFillObject's position:
-// 'absolute' + top/left/right/bottom:0 stretch — the latter was confirmed
-// (via on-device onLayout logging) to collapse to content height and
-// bottom-anchor instead of filling the screen. Literal width/height/top/left
-// don't depend on that stretch behavior at all.
 const { width: WINDOW_WIDTH, height: WINDOW_HEIGHT } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
@@ -112,11 +107,11 @@ const styles = StyleSheet.create({
     left: 0,
     width: WINDOW_WIDTH,
     height: WINDOW_HEIGHT,
-    backgroundColor: COLORS.bg,
+    backgroundColor: AUTH_COLORS.bg,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 100,
   },
-  splashLogo: { fontSize: 56, fontWeight: 'bold', color: COLORS.primary, letterSpacing: 12 },
-  splashTagline: { fontSize: 18, color: COLORS.textSecondary, marginTop: 12 },
+  splashLogo: { fontSize: 56, fontWeight: 'bold', color: AUTH_COLORS.primary, letterSpacing: 12 },
+  splashTagline: { fontSize: 18, color: AUTH_COLORS.textSecondary, marginTop: 12 },
 });
