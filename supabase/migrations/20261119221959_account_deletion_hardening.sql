@@ -1,18 +1,3 @@
--- DRAFT: not applied. Review before running.
--- Account deletion hardening for App Store 5.1.1(v).
---
--- 1. prompts.created_by had no ON DELETE rule (NO ACTION), so deleting a user who
---    authored a prompt would fail with a foreign-key error. Keep the prompt, drop the author.
--- 2. Version delete_user() in the repo. The function already exists in the remote DB;
---    this is the same body, with the redundant manual deletes kept for clarity. Every other
---    user-linked table cascades from profiles / auth.users.
---
--- NOTE: Storage files (profile-photos, profile-videos) are NOT removed here. Deleting rows
--- from storage.objects in SQL leaves the underlying files orphaned, so the app must call the
--- Storage API before invoking delete_user (see deleteAccount() change in api.js).
-
-begin;
-
 alter table public.prompts alter column created_by drop not null;
 alter table public.prompts drop constraint prompts_created_by_fkey;
 alter table public.prompts
@@ -39,5 +24,3 @@ begin
   delete from auth.users where id = uid;
 end;
 $function$;
-
-commit;
